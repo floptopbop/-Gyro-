@@ -2,1037 +2,1361 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>GYRO_RIG · rotational mechanics, made visible</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>GYRO_PROBE // MOTION INSTRUMENT</title>
 <style>
-:root{
-  --void:#081527; --hull:#0f2439; --line:#20455f;
-  --cream:#F3EEC3; --ink:#8aacbf;
-  --read:#00ff88; --warn:#ffb03a; --mom:#ff3d7f; --axis:#4fd8ff;
+:root {
+  --bg:   #070b12;
+  --bg2:  #0d1420;
+  --bg3:  #111c2e;
+  --fg:   #ece5d2;
+  --dim:  #4a5a72;
+  --grn:  #57f2a1;
+  --yel:  #f2c057;
+  --red:  #f25757;
+  --blu:  #57b4f2;
+  --mag:  #c957f2;
+  --cyn:  #57f2e8;
+  --brd:  #1a2a42;
 }
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--void);
-  font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
-  color:var(--ink);-webkit-user-select:none;user-select:none;}
-#view{position:fixed;inset:0;}
-canvas{display:block;touch-action:none;}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'IBM Plex Mono', 'Share Tech Mono', 'Courier New', monospace;
+  font-size: 12px;
+  height: 100%;
+  overflow-x: hidden;
+}
 
-#hud{position:fixed;top:0;left:0;right:0;pointer-events:none;
-  padding:calc(8px + env(safe-area-inset-top)) 10px 14px;
-  background:linear-gradient(180deg,var(--void) 42%,transparent);
-  display:grid;grid-template-columns:repeat(4,1fr);gap:7px 8px;}
-.c{min-width:0;}
-.c .k{font-size:8px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink);opacity:.85;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.c .v{font-size:12.5px;font-weight:500;color:var(--read);font-variant-numeric:tabular-nums;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3;
-  text-shadow:0 0 10px color-mix(in srgb,var(--read) 75%,transparent);}
-.c .v.cream{color:var(--cream);text-shadow:0 0 10px color-mix(in srgb,var(--cream) 55%,transparent);}
-.c .v.warn{color:var(--warn);text-shadow:0 0 10px color-mix(in srgb,var(--warn) 65%,transparent);}
-.c .v.mom{color:var(--mom);text-shadow:0 0 10px color-mix(in srgb,var(--mom) 65%,transparent);}
+/* ---- header ---- */
+header {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--brd);
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+header h1 {
+  font-size: 12px;
+  letter-spacing: 0.15em;
+  color: var(--grn);
+  text-transform: uppercase;
+  flex: 1;
+}
+#hz-badge {
+  font-size: 10px;
+  color: var(--dim);
+  letter-spacing: 0.08em;
+}
+.pulse { display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+         background: var(--grn); animation: blink 0.8s infinite; }
+.pulse.off { background: var(--red); animation: none; }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.15} }
 
-#deck{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--void) 28%);
-  padding:0 10px calc(8px + env(safe-area-inset-bottom));}
-#grip{display:flex;align-items:center;gap:8px;padding:9px 2px 8px;}
-#grip .bar{flex:1;height:1px;background:var(--line);}
-#grip span{font-size:8.5px;letter-spacing:.22em;color:var(--axis);text-transform:uppercase;}
-#body{display:flex;gap:9px;align-items:flex-end;overflow:hidden;
-  max-height:230px;transition:max-height .28s ease,opacity .2s;}
-#body.hid{max-height:0;opacity:0;}
-#pad{width:88px;height:88px;flex:0 0 auto;border:1px solid var(--line);border-radius:13px;
-  position:relative;background:radial-gradient(circle at 50% 50%,#0e2236,#060e1a);touch-action:none;
-  box-shadow:inset 0 0 18px rgba(0,255,136,.04);}
-#pad b{position:absolute;top:5px;left:0;right:0;text-align:center;font-size:7.5px;
-  letter-spacing:.2em;color:var(--axis);font-weight:400;}
-#knob{position:absolute;width:24px;height:24px;left:32px;top:32px;border-radius:50%;
-  background:var(--read);box-shadow:0 0 16px var(--read);opacity:.9;}
-#knob.hot{background:var(--warn);box-shadow:0 0 20px var(--warn);}
-#col{flex:1;display:flex;flex-direction:column;gap:7px;min-width:0;}
-.sld{display:flex;align-items:center;gap:7px;}
-.sld i{font-style:normal;font-size:8px;letter-spacing:.14em;color:var(--ink);
-  text-transform:uppercase;width:30px;flex:0 0 auto;}
-.sld em{font-style:normal;font-size:9.5px;color:var(--cream);font-variant-numeric:tabular-nums;
-  width:54px;flex:0 0 auto;text-align:right;}
-input[type=range]{flex:1;min-width:0;accent-color:var(--read);height:20px;}
-.row{display:flex;gap:7px;}
-button{flex:1;min-width:0;background:var(--hull);color:var(--ink);border:1px solid var(--line);
-  border-radius:9px;padding:10px 4px;font:inherit;font-size:9.5px;font-weight:500;
-  letter-spacing:.12em;text-transform:uppercase;}
-button:active{background:#0a2a40;}
-button.on{border-color:var(--read);color:var(--read);
-  box-shadow:0 0 10px color-mix(in srgb,var(--read) 30%,transparent);}
-button.warn.on{border-color:var(--warn);color:var(--warn);
-  box-shadow:0 0 10px color-mix(in srgb,var(--warn) 35%,transparent);}
-button:focus-visible{outline:2px solid var(--read);outline-offset:2px;}
-#flash{position:fixed;left:0;right:0;top:44%;text-align:center;padding:0 26px;pointer-events:none;
-  font-size:11px;letter-spacing:.1em;color:var(--axis);opacity:0;transition:opacity .35s;}
-@media (max-height:640px){#pad{width:74px;height:74px;}#knob{width:20px;height:20px;left:27px;top:27px;}}
-@media (prefers-reduced-motion:reduce){#body{transition:none;}}
+/* ---- permission screen ---- */
+#perm-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: calc(100vh - 40px);
+  gap: 16px;
+  padding: 20px;
+  text-align: center;
+}
+#perm-screen p { color: var(--dim); font-size: 12px; max-width: 300px; line-height: 1.7; }
+.btn-perm {
+  background: transparent;
+  border: 1px solid var(--grn);
+  color: var(--grn);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 10px 24px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.btn-perm:active { background: #0a2a18; }
 
-#shapeWrap{position:fixed;inset:0;background:rgba(3,8,15,.72);z-index:20;
-  display:flex;align-items:center;justify-content:center;padding:16px;}
-#shapeWrap.hid{display:none;}
-#shapePanel{width:100%;max-width:270px;background:var(--hull);border:1px solid var(--line);
-  border-radius:14px;padding:12px;box-shadow:0 0 30px rgba(0,0,0,.5);}
-#spHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px;}
-#spHead span{font-size:9px;letter-spacing:.2em;color:var(--axis);text-transform:uppercase;}
-#spClose{flex:0 0 auto;width:26px;padding:4px 0;border-radius:8px;}
-#spLayerRow{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;}
-#spLayerRow button{flex:0 0 auto;width:34px;padding:6px 0;}
-#spLyLbl{font-size:10px;color:var(--cream);letter-spacing:.08em;min-width:64px;text-align:center;}
-#spGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 auto 10px;width:190px;}
-.vx{width:34px;height:34px;border-radius:6px;border:1px solid var(--line);
-  background:#0a1b2c;box-shadow:inset 0 0 6px rgba(0,0,0,.4);}
-.vx.on{background:var(--axis);border-color:var(--axis);
-  box-shadow:0 0 10px color-mix(in srgb,var(--axis) 60%,transparent);}
-#spAxisRow{display:flex;gap:6px;margin-bottom:8px;}
-#spAxisRow button{font-size:8px;}
-#spInertia{font-size:9px;color:var(--ink);letter-spacing:.05em;text-align:center;
-  margin-bottom:9px;min-height:13px;}
-#spInertia b{color:var(--cream);font-weight:500;}
-#spBtnRow{display:flex;gap:6px;}
-#spBtnRow #spApply{border-color:var(--read);color:var(--read);}
+/* ---- main layout ---- */
+#main { display: none; padding: 10px; }
+
+/* ---- section wrapper ---- */
+.sec {
+  background: var(--bg2);
+  border: 1px solid var(--brd);
+  border-radius: 4px;
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.sec-head {
+  background: var(--bg3);
+  padding: 5px 10px;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--blu);
+  border-bottom: 1px solid var(--brd);
+}
+.sec-body { padding: 8px 10px; }
+
+/* ---- big digit readouts ---- */
+.trio {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+.axis-card {
+  background: var(--bg3);
+  border: 1px solid var(--brd);
+  border-radius: 3px;
+  padding: 8px 6px;
+  text-align: center;
+}
+.axis-label { font-size: 9px; letter-spacing: 0.12em; color: var(--dim); margin-bottom: 4px; }
+.axis-val {
+  font-size: 22px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  transition: color 0.1s;
+}
+.axis-unit { font-size: 9px; color: var(--dim); margin-top: 3px; }
+.axis-bar { height: 3px; border-radius: 2px; margin-top: 5px;
+            background: var(--brd); overflow: hidden; }
+.axis-fill { height: 3px; border-radius: 2px; transition: width 0.08s, background 0.1s; }
+
+/* ---- derived metrics ---- */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.metric-card {
+  background: var(--bg3);
+  border: 1px solid var(--brd);
+  border-radius: 3px;
+  padding: 7px 8px;
+}
+.metric-label { font-size: 9px; letter-spacing: 0.1em; color: var(--dim); margin-bottom: 3px; }
+.metric-val { font-size: 16px; color: var(--grn); }
+.metric-unit { font-size: 9px; color: var(--dim); }
+
+/* ---- orientation ring ---- */
+#ori-ring-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0;
+}
+#ori-ring { display: block; }
+
+/* ---- 3d sphere ---- */
+#sphere-wrap {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0;
+}
+#sphere-canvas { display: block; border-radius: 3px; background: var(--bg); }
+
+/* ---- oscilloscope ---- */
+canvas.scope { display: block; width: 100%; border-radius: 3px; background: var(--bg); }
+
+/* ---- frequency spectrum ---- */
+#fft-canvas { display: block; width: 100%; border-radius: 3px; background: var(--bg); }
+
+/* ---- stat table ---- */
+.stat-table { width: 100%; border-collapse: collapse; }
+.stat-table td { padding: 3px 6px; border-bottom: 1px solid var(--brd); font-size: 11px; }
+.stat-table tr:last-child td { border-bottom: none; }
+.stat-table .sk { color: var(--dim); width: 50%; }
+.stat-table .sv { color: var(--fg); }
+
+/* ---- event log ---- */
+#event-log {
+  height: 90px;
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--brd);
+  border-radius: 3px;
+  padding: 6px;
+  font-size: 10px;
+  color: var(--dim);
+  line-height: 1.5;
+}
+.ev-line { margin: 0; }
+.ev-shake { color: var(--yel); }
+.ev-still { color: var(--blu); }
+.ev-flip  { color: var(--mag); }
+.ev-drop  { color: var(--red); }
+
+/* ---- gravity vector ---- */
+#grav-canvas { display: block; margin: 0 auto; }
+
+/* ---- record / export ---- */
+.ctrl-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.btn-sm {
+  background: var(--bg3);
+  border: 1px solid var(--brd);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.btn-sm.armed { border-color: var(--red); color: var(--red); }
+.btn-sm.active { border-color: var(--grn); color: var(--grn); }
+#rec-badge {
+  font-size: 10px;
+  color: var(--red);
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+.rec-dot { width: 6px; height: 6px; border-radius: 50%;
+           background: var(--red); animation: blink 0.6s infinite; }
+
+/* ---- polhode ---- */
+#polhode-canvas { display: block; margin: 0 auto; background: var(--bg); border-radius: 3px; }
 </style>
 </head>
 <body>
-<div id="view"></div>
 
-<div id="hud">
-  <div class="c"><div class="k">spin</div><div class="v" id="vSpin">0.00</div></div>
-  <div class="c"><div class="k">tilt</div><div class="v cream" id="vTilt">0.0&deg;</div></div>
-  <div class="c"><div class="k">precession</div><div class="v" id="vPrec">&mdash;</div></div>
-  <div class="c"><div class="k">nutation</div><div class="v cream" id="vNut">0.00&deg;</div></div>
-  <div class="c"><div class="k">|L|</div><div class="v mom" id="vL">0.00</div></div>
-  <div class="c"><div class="k">energy</div><div class="v cream" id="vE">0.00 J</div></div>
-  <div class="c"><div class="k">stability</div><div class="v cream" id="vStab">IDLE</div></div>
-  <div class="c"><div class="k">rk4 steps</div><div class="v cream" id="vSub">6</div></div>
+<header>
+  <span class="pulse off" id="pulse-dot"></span>
+  <h1>GYRO_PROBE // MOTION INSTRUMENT</h1>
+  <span id="hz-badge">-- Hz</span>
+</header>
+
+<!-- permission gate -->
+<div id="perm-screen">
+  <div style="font-size:28px">⟳</div>
+  <p>Full motion &amp; orientation access required.<br>
+     On iOS 13+ tap to request permission.</p>
+  <button class="btn-perm" id="perm-btn" onclick="requestPerms()">
+    ENABLE SENSORS
+  </button>
+  <p id="perm-status" style="font-size:10px;color:var(--dim)"></p>
 </div>
 
-<div id="flash"></div>
+<!-- main instrument panel -->
+<div id="main">
 
-<div id="deck">
-  <div id="grip"><span id="gripL">&#9662; deck</span><div class="bar"></div><span>gyro_rig</span></div>
-  <div id="body">
-    <div id="pad"><b>FORCE</b><div id="knob"></div></div>
-    <div id="col">
-      <div class="sld"><i>spin</i><input id="sSpin" type="range" min="0" max="30" step="0.1" value="0"><em id="lSpin">0.0 r/s</em></div>
-      <div class="sld"><i>c.o.m</i><input id="sCom" type="range" min="0" max="0.6" step="0.01" value="0.35"><em id="lCom">0.35 m</em></div>
-      <div class="row">
-        <button id="bTilt">Disturb</button>
-        <button id="bGrav" class="warn">Gravity</button>
-        <button id="bFric" class="on">Damping</button>
-      </div>
-      <div class="row">
-        <button id="bNudge">Nudge</button>
-        <button id="bReset">Reset</button>
-      </div>
-      <div class="row">
-        <button id="bEllip">Ellipsoid</button>
-        <button id="bVox">Voxels</button>
+  <!-- ── RAW GYROSCOPE ── -->
+  <div class="sec">
+    <div class="sec-head">Gyroscope — rotation rate (°/s)</div>
+    <div class="sec-body">
+      <div class="trio">
+        <div class="axis-card">
+          <div class="axis-label">ALPHA  (yaw/z)</div>
+          <div class="axis-val" id="ra" style="color:var(--grn)">0.0</div>
+          <div class="axis-unit">°/s</div>
+          <div class="axis-bar"><div class="axis-fill" id="ra-bar" style="background:var(--grn)"></div></div>
+        </div>
+        <div class="axis-card">
+          <div class="axis-label">BETA  (pitch/x)</div>
+          <div class="axis-val" id="rb" style="color:var(--blu)">0.0</div>
+          <div class="axis-unit">°/s</div>
+          <div class="axis-bar"><div class="axis-fill" id="rb-bar" style="background:var(--blu)"></div></div>
+        </div>
+        <div class="axis-card">
+          <div class="axis-label">GAMMA  (roll/y)</div>
+          <div class="axis-val" id="rg" style="color:var(--mag)">0.0</div>
+          <div class="axis-unit">°/s</div>
+          <div class="axis-bar"><div class="axis-fill" id="rg-bar" style="background:var(--mag)"></div></div>
+        </div>
       </div>
     </div>
   </div>
-</div>
 
-<div id="shapeWrap" class="hid">
-  <div id="shapePanel">
-    <div id="spHead"><span>voxel body</span><button id="spClose">&times;</button></div>
-    <div id="spLayerRow">
-      <button id="spLyDn">&#9664;</button><span id="spLyLbl">layer 3 / 5</span><button id="spLyUp">&#9654;</button>
-    </div>
-    <div id="spGrid"></div>
-    <div id="spAxisRow">
-      <button id="spAxHi" class="on">High I&rarr;Z</button>
-      <button id="spAxMid">Mid I&rarr;Z</button>
-      <button id="spAxLo">Low I&rarr;Z</button>
-    </div>
-    <div id="spInertia">paint blocks, then Apply</div>
-    <div id="spBtnRow">
-      <button id="spClear">Clear</button>
-      <button id="spDisc">Disc</button>
-      <button id="spApply">Apply</button>
+  <!-- ── ABSOLUTE ORIENTATION ── -->
+  <div class="sec">
+    <div class="sec-head">Orientation — Euler angles (°)</div>
+    <div class="sec-body">
+      <div class="trio">
+        <div class="axis-card">
+          <div class="axis-label">ALPHA  compass</div>
+          <div class="axis-val" id="oa" style="color:var(--grn)">0.0</div>
+          <div class="axis-unit">° 0–360</div>
+          <div class="axis-bar"><div class="axis-fill" id="oa-bar" style="background:var(--grn)"></div></div>
+        </div>
+        <div class="axis-card">
+          <div class="axis-label">BETA  front–back</div>
+          <div class="axis-val" id="ob" style="color:var(--blu)">0.0</div>
+          <div class="axis-unit">° −180–180</div>
+          <div class="axis-bar"><div class="axis-fill" id="ob-bar" style="background:var(--blu)"></div></div>
+        </div>
+        <div class="axis-card">
+          <div class="axis-label">GAMMA  left–right</div>
+          <div class="axis-val" id="og" style="color:var(--mag)">0.0</div>
+          <div class="axis-unit">° −90–90</div>
+          <div class="axis-bar"><div class="axis-fill" id="og-bar" style="background:var(--mag)"></div></div>
+        </div>
+      </div>
+      <div id="ori-ring-wrap" style="margin-top:8px">
+        <canvas id="ori-ring" width="180" height="180"></canvas>
+      </div>
     </div>
   </div>
-</div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- ── ACCELEROMETER ── -->
+  <div class="sec">
+    <div class="sec-head">Accelerometer (m/s²)</div>
+    <div class="sec-body">
+      <div class="trio" style="margin-bottom:8px">
+        <div class="axis-card">
+          <div class="axis-label">X  left–right</div>
+          <div class="axis-val" id="ax" style="color:var(--grn)">0.0</div>
+          <div class="axis-unit">m/s²</div>
+          <div class="axis-bar"><div class="axis-fill" id="ax-bar" style="background:var(--grn)"></div></div>
+        </div>
+        <div class="axis-card">
+          <div class="axis-label">Y  up–down</div>
+          <div class="axis-val" id="ay" style="color:var(--blu)">0.0</div>
+          <div class="axis-unit">m/s²</div>
+          <div class="axis-bar"><div class="axis-fill" id="ay-bar" style="background:var(--blu)"></div></div>
+        </div>
+        <div class="axis-card">
+          <div class="axis-label">Z  front–back</div>
+          <div class="axis-val" id="az" style="color:var(--mag)">0.0</div>
+          <div class="axis-unit">m/s²</div>
+          <div class="axis-bar"><div class="axis-fill" id="az-bar" style="background:var(--mag)"></div></div>
+        </div>
+      </div>
+      <!-- accel with gravity -->
+      <div style="font-size:9px;color:var(--dim);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:4px">Including Gravity</div>
+      <div class="trio">
+        <div class="axis-card">
+          <div class="axis-label">Gx</div>
+          <div class="axis-val" id="gx" style="color:var(--yel);font-size:16px">0.0</div>
+          <div class="axis-unit">m/s²</div>
+        </div>
+        <div class="axis-card">
+          <div class="axis-label">Gy</div>
+          <div class="axis-val" id="gy" style="color:var(--yel);font-size:16px">0.0</div>
+          <div class="axis-unit">m/s²</div>
+        </div>
+        <div class="axis-card">
+          <div class="axis-label">Gz</div>
+          <div class="axis-val" id="gz" style="color:var(--yel);font-size:16px">0.0</div>
+          <div class="axis-unit">m/s²</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DERIVED METRICS ── -->
+  <div class="sec">
+    <div class="sec-head">Derived Metrics</div>
+    <div class="sec-body">
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-label">Total Rotation Rate</div>
+          <div><span class="metric-val" id="d-rot">0.0</span> <span class="metric-unit">°/s</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Linear Accel Magnitude</div>
+          <div><span class="metric-val" id="d-amag">0.0</span> <span class="metric-unit">m/s²</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Gravity Magnitude</div>
+          <div><span class="metric-val" id="d-gmag">0.0</span> <span class="metric-unit">m/s² (≈9.8)</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Tilt from Vertical</div>
+          <div><span class="metric-val" id="d-tilt">0.0</span> <span class="metric-unit">°</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Heading (compass α)</div>
+          <div><span class="metric-val" id="d-head">---</span> <span class="metric-unit">° <span id="d-card">--</span></span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Absolute Orient.</div>
+          <div><span class="metric-val" id="d-abs" style="font-size:11px">--</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Angular Jerk (Δω/Δt)</div>
+          <div><span class="metric-val" id="d-jerk">0.0</span> <span class="metric-unit">°/s²</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Event Rate</div>
+          <div><span class="metric-val" id="d-hz">0</span> <span class="metric-unit">Hz</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Peak Rotation</div>
+          <div><span class="metric-val" id="d-peak">0.0</span> <span class="metric-unit">°/s</span></div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">Shake Energy (RMS)</div>
+          <div><span class="metric-val" id="d-rms">0.0</span> <span class="metric-unit">m/s²</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 3D ORIENTATION SPHERE ── -->
+  <div class="sec">
+    <div class="sec-head">3D Orientation — device axes visualised</div>
+    <div class="sec-body">
+      <div id="sphere-wrap">
+        <canvas id="sphere-canvas" width="280" height="280"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── GRAVITY VECTOR ── -->
+  <div class="sec">
+    <div class="sec-head">Gravity Vector — tilt bubble</div>
+    <div class="sec-body">
+      <canvas id="grav-canvas" width="280" height="140"></canvas>
+    </div>
+  </div>
+
+  <!-- ── OSCILLOSCOPE ── -->
+  <div class="sec">
+    <div class="sec-head">Gyro Oscilloscope — α β γ rotation rate</div>
+    <div class="sec-body">
+      <canvas class="scope" id="gyro-scope" height="100"></canvas>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-head">Accel Oscilloscope — X Y Z + magnitude</div>
+    <div class="sec-body">
+      <canvas class="scope" id="acc-scope" height="100"></canvas>
+    </div>
+  </div>
+
+  <!-- ── FFT SPECTRUM ── -->
+  <div class="sec">
+    <div class="sec-head">Vibration Spectrum — accel magnitude FFT</div>
+    <div class="sec-body">
+      <canvas id="fft-canvas" height="80"></canvas>
+      <div style="font-size:9px;color:var(--dim);margin-top:4px">
+        Freq bins from accel magnitude signal · peak: <span id="fft-peak">--</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── POLHODE TRACE ── -->
+  <div class="sec">
+    <div class="sec-head">Polhode — rotation rate phase space (α vs β vs γ)</div>
+    <div class="sec-body">
+      <canvas id="polhode-canvas" width="280" height="140"></canvas>
+      <div style="font-size:9px;color:var(--dim);margin-top:4px">
+        Traces angular velocity vector tip over time · fades oldest
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SESSION STATISTICS ── -->
+  <div class="sec">
+    <div class="sec-head">Session Statistics</div>
+    <div class="sec-body">
+      <table class="stat-table">
+        <tr><td class="sk">Session duration</td><td class="sv" id="st-dur">0s</td></tr>
+        <tr><td class="sk">Total events</td><td class="sv" id="st-ev">0</td></tr>
+        <tr><td class="sk">Peak |ω| ever</td><td class="sv" id="st-peakrot">0.0 °/s</td></tr>
+        <tr><td class="sk">Peak |a| ever</td><td class="sv" id="st-peakacc">0.0 m/s²</td></tr>
+        <tr><td class="sk">Shake events (&gt;15 m/s²)</td><td class="sv" id="st-shakes">0</td></tr>
+        <tr><td class="sk">Stillness events</td><td class="sv" id="st-stills">0</td></tr>
+        <tr><td class="sk">Device flips (&gt;120° β)</td><td class="sv" id="st-flips">0</td></tr>
+        <tr><td class="sk">Free-fall moments (&lt;1 m/s²)</td><td class="sv" id="st-drops">0</td></tr>
+        <tr><td class="sk">Interval (browser report)</td><td class="sv" id="st-int">-- ms</td></tr>
+        <tr><td class="sk">absolute orientation API</td><td class="sv" id="st-absapi">checking…</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── RECORD / EXPORT ── -->
+  <div class="sec">
+    <div class="sec-head">Record &amp; Export</div>
+    <div class="sec-body">
+      <div class="ctrl-row">
+        <button class="btn-sm" id="rec-btn" onclick="toggleRec()">⏺ Record</button>
+        <button class="btn-sm" onclick="exportCSV()">⬇ Export CSV</button>
+        <button class="btn-sm" onclick="clearStats()">↺ Reset Stats</button>
+        <div id="rec-badge"><span class="rec-dot"></span> REC</div>
+      </div>
+      <div style="font-size:10px;color:var(--dim)">
+        Records: <span id="rec-count">0</span> samples ·
+        <span id="rec-size">0 KB</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── EVENT LOG ── -->
+  <div class="sec">
+    <div class="sec-head">Event Log</div>
+    <div class="sec-body">
+      <div id="event-log"></div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
 <script>
-(function(){
-"use strict";
+// ═══════════════════════════════════════════════ state
 
-/* CONSTANTS */
-const M=1.0, RAD=1.0, THK=0.35, GRAV=9.81;
-const DISC_IZ=0.5*M*RAD*RAD, DISC_IX=(1/12)*M*(3*RAD*RAD+THK*THK), DISC_IY=DISC_IX;
-let IZ=DISC_IZ, IX=DISC_IX, IY=DISC_IY;
-const STEP_RAD=0.15, SUB_MIN=6, SUB_MAX=24, DT_CAP=0.05;
-const PAD_N=4.0, PAD_ARM=1.5;
-const DAMP_AX=0.015, DAMP_TR=0.30;
-const SPIN_INIT=8, COM_DEF=0.35, TILT_INIT=22, NUT_WIN=90;
-const CAM_R0=7.4, CAM_MIN=3.4, CAM_MAX=17, ORB_K=0.0062, PAN_K=0.0016;
-const TRAIL_N=200, PREC_LP=0.12, VERT_EPS=0.06;
-const ELLIPS_S=0.62;
-const POLHODE_N=500, E_EPS=1e-4;
-const VOX_N=5, VOX_CELL=0.62;   /* 5x5x5 paintable grid, unit mass per active cell */
-let shapeR=RAD;                 /* bounding radius of current body, drives shaft/trail scale */
+const S = {
+  // live
+  rot: { a:0, b:0, g:0 },
+  ori: { a:0, b:0, g:0, abs: false },
+  acc: { x:0, y:0, z:0 },
+  grav: { x:0, y:0, z:0 },
+  // derived
+  rotMag: 0, accMag: 0, gravMag: 0, tilt: 0, jerk: 0,
+  // prev
+  prevRot: { a:0, b:0, g:0 },
+  prevT: 0,
+  // stats
+  startT: Date.now(),
+  events: 0,
+  peakRot: 0, peakAcc: 0,
+  shakes: 0, stills: 0, flips: 0, drops: 0,
+  stillActive: false, flipActive: false,
+  lastHz: 0,
+  interval_ms: 0,
+  // hz tracking
+  hzBuf: [],
+  // rms window
+  rmsBuf: [],
+  // history buffers for scopes
+  SCOPE_LEN: 300,
+  gyroH: { a:[], b:[], g:[] },
+  accH: { x:[], y:[], z:[], m:[] },
+  // fft
+  FFT_N: 256,
+  fftBuf: [],
+  // polhode
+  POLHODE_LEN: 600,
+  polhode: [],
+  // record
+  recording: false,
+  recData: [],
+  // peak (rolling window)
+  peakWindow: [],
+  PEAK_WIN: 60,
+};
 
-/* helpers */
-const qmul=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],
-                   a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],
-                   a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],
-                   a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
-const qcon=q=>[-q[0],-q[1],-q[2],q[3]];
-const qnrm=q=>{const n=Math.hypot(q[0],q[1],q[2],q[3])||1;return[q[0]/n,q[1]/n,q[2]/n,q[3]/n];};
-const qrot=(q,v)=>{const r=qmul(qmul(q,[v[0],v[1],v[2],0]),qcon(q));return[r[0],r[1],r[2]];};
-const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
-const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-const len=a=>Math.hypot(a[0],a[1],a[2]);
-const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+// ═══════════════════════════════════════════════ permission
 
-/* Jacobi eigensolver for a symmetric 3x3 — used once per Apply, not per frame.
-   Returns {val:[l0,l1,l2], vec:[[x,y,z]x3]} with vec[i] the eigenvector for val[i]. */
-function jacobiEig3(a){
-  const A=[[a[0][0],a[0][1],a[0][2]],[a[1][0],a[1][1],a[1][2]],[a[2][0],a[2][1],a[2][2]]];
-  const V=[[1,0,0],[0,1,0],[0,0,1]];
-  for(let sweep=0;sweep<40;sweep++){
-    let off=Math.abs(A[0][1])+Math.abs(A[0][2])+Math.abs(A[1][2]);
-    if(off<1e-11)break;
-    for(const[p,q]of[[0,1],[0,2],[1,2]]){
-      if(Math.abs(A[p][q])<1e-13)continue;
-      const th=0.5*Math.atan2(2*A[p][q],A[q][q]-A[p][p]);
-      const c=Math.cos(th),s=Math.sin(th);
-      for(let i=0;i<3;i++){
-        const aip=A[i][p],aiq=A[i][q];
-        A[i][p]=c*aip-s*aiq; A[i][q]=s*aip+c*aiq;
-      }
-      for(let i=0;i<3;i++){
-        const api=A[p][i],aqi=A[q][i];
-        A[p][i]=c*api-s*aqi; A[q][i]=s*api+c*aqi;
-      }
-      for(let i=0;i<3;i++){
-        const vip=V[i][p],viq=V[i][q];
-        V[i][p]=c*vip-s*viq; V[i][q]=s*vip+c*viq;
-      }
+function requestPerms() {
+  const btn = document.getElementById('perm-btn');
+  const status = document.getElementById('perm-status');
+  btn.disabled = true;
+  status.textContent = 'requesting…';
+
+  const hasMotionPerm = typeof DeviceMotionEvent !== 'undefined' &&
+                        typeof DeviceMotionEvent.requestPermission === 'function';
+  const hasOriPerm   = typeof DeviceOrientationEvent !== 'undefined' &&
+                        typeof DeviceOrientationEvent.requestPermission === 'function';
+
+  const grants = [];
+
+  const doMotion = hasMotionPerm
+    ? DeviceMotionEvent.requestPermission()
+    : Promise.resolve('granted');
+
+  const doOri = hasOriPerm
+    ? DeviceOrientationEvent.requestPermission()
+    : Promise.resolve('granted');
+
+  Promise.all([doMotion, doOri]).then(([m, o]) => {
+    if (m === 'granted' || o === 'granted' || (!hasMotionPerm && !hasOriPerm)) {
+      status.textContent = 'granted ✓';
+      startInstrument();
+    } else {
+      status.textContent = 'denied — check Settings > Safari > Motion & Orientation';
+      btn.disabled = false;
     }
-  }
-  return {val:[A[0][0],A[1][1],A[2][2]], vec:[[V[0][0],V[1][0],V[2][0]],[V[0][1],V[1][1],V[2][1]],[V[0][2],V[1][2],V[2][2]]]};
-}
-
-/* STATE */
-let q=[0,0,0,1], L=[0,0,0];
-let gravOn=false, fricOn=true, com=COM_DEF;
-let padOn=false, padV=[0,0], padTorque=[0,0,0];
-let lastSub=SUB_MIN;
-
-const spinAxis=qq=>qrot(qq,[0,0,1]);
-function omega(qq,LL){
-  const Lb=qrot(qcon(qq),LL);
-  return qrot(qq,[Lb[0]/IX,Lb[1]/IY,Lb[2]/IZ]);
-}
-function energy(qq,LL){
-  const Lb=qrot(qcon(qq),LL);
-  return 0.5*(Lb[0]*Lb[0]/IX+Lb[1]*Lb[1]/IY+Lb[2]*Lb[2]/IZ);
-}
-function torque(qq){
-  let t=[0,0,0];
-  if(gravOn&&com>1e-4) t=cross(spinAxis(qq).map(v=>v*com),[0,-M*GRAV,0]);
-  return [t[0]+padTorque[0],t[1]+padTorque[1],t[2]+padTorque[2]];
-}
-
-/* RK4 on (q,L) */
-function deriv(qq,LL){
-  const w=omega(qq,LL);
-  const d=qmul([w[0],w[1],w[2],0],qq);
-  return [[0.5*d[0],0.5*d[1],0.5*d[2],0.5*d[3]], torque(qq)];
-}
-function rk4(dt){
-  const aq=(a,b,s)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s,a[3]+b[3]*s];
-  const a3=(a,b,s)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s];
-  const k1=deriv(q,L);
-  const k2=deriv(qnrm(aq(q,k1[0],dt/2)), a3(L,k1[1],dt/2));
-  const k3=deriv(qnrm(aq(q,k2[0],dt/2)), a3(L,k2[1],dt/2));
-  const k4=deriv(qnrm(aq(q,k3[0],dt)),   a3(L,k3[1],dt));
-  const h=dt/6;
-  q=qnrm([q[0]+h*(k1[0][0]+2*k2[0][0]+2*k3[0][0]+k4[0][0]),
-          q[1]+h*(k1[0][1]+2*k2[0][1]+2*k3[0][1]+k4[0][1]),
-          q[2]+h*(k1[0][2]+2*k2[0][2]+2*k3[0][2]+k4[0][2]),
-          q[3]+h*(k1[0][3]+2*k2[0][3]+2*k3[0][3]+k4[0][3])]);
-  L=[L[0]+h*(k1[1][0]+2*k2[1][0]+2*k3[1][0]+k4[1][0]),
-     L[1]+h*(k1[1][1]+2*k2[1][1]+2*k3[1][1]+k4[1][1]),
-     L[2]+h*(k1[1][2]+2*k2[1][2]+2*k3[1][2]+k4[1][2])];
-}
-function advance(dt){
-  const n=clamp(Math.ceil(len(omega(q,L))*dt/STEP_RAD),SUB_MIN,SUB_MAX);
-  lastSub=n;
-  const sdt=dt/n;
-  for(let i=0;i<n;i++) rk4(sdt);
-  if(fricOn){
-    const ax=spinAxis(q), la=dot(L,ax);
-    const A=[ax[0]*la,ax[1]*la,ax[2]*la];
-    const T=[L[0]-A[0],L[1]-A[1],L[2]-A[2]];
-    const fa=Math.exp(-DAMP_AX*dt), ft=Math.exp(-DAMP_TR*dt);
-    L=[A[0]*fa+T[0]*ft, A[1]*fa+T[1]*ft, A[2]*fa+T[2]*ft];
-  }
-}
-
-/* SCENE */
-const view=document.getElementById('view');
-const scene=new THREE.Scene();
-scene.fog=new THREE.FogExp2(0x081527,0.019);
-scene.background=new THREE.Color(0x081527);
-const camera=new THREE.PerspectiveCamera(50,1,0.1,120);
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setClearColor(0x081527,1);
-view.appendChild(renderer.domElement);
-
-/* scene palette */
-const C_RIM=0xFF4060;   /* vivid red-pink rim ring */
-const C_SPOKE=0xC8D8E8; /* blue-silver spokes */
-const C_MOM=0xFF3080;   /* hot magenta L arrow */
-const C_OM=0xB388FF;    /* violet omega arrow — reads distinct from L/warn/axis */
-const C_AX=0x4fd8ff;    /* cyan axis / shaft / trail */
-const C_WARN=0xFFCC00;  /* vivid amber — c.o.m. marker, gravity arrow */
-const C_CAGE=0xD0DCE8;  /* bright silver cage rings */
-const C_CAGEIN=0x4E7A9A;/* inner cage ring */
-const C_DISC=0x1a3a50;  /* deep teal disc body */
-
-const grid=new THREE.GridHelper(30,30,0x20455f,0x4fd8ff);
-grid.material.opacity=0.8; grid.material.transparent=true;
-grid.position.y=-3.2; scene.add(grid);
-
-/* lighting — brighter, bluer */
-scene.add(new THREE.HemisphereLight(0x2a6a98,0x081527,0.85));
-scene.add(new THREE.AmbientLight(0x2c4d6e,1.6));
-const kl=new THREE.PointLight(0xb0f0d8,1.75,80); kl.position.set(5,8,6); scene.add(kl);
-const rl=new THREE.PointLight(0xFF4060,0.85,60); rl.position.set(-6,-3,-5); scene.add(rl);
-const al=new THREE.PointLight(0x4fd8ff,0.65,50); al.position.set(3,-4,5); scene.add(al);
-
-const cage=new THREE.Group(); scene.add(cage);
-function ring(r,c,ei,eu){
-  const m=new THREE.Mesh(new THREE.TorusGeometry(r,0.020,8,80),
-    new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:ei,metalness:.35,roughness:.55}));
-  if(eu)m.rotation.copy(eu); return m;
-}
-cage.add(ring(2.42,C_CAGE,0.50,new THREE.Euler(0,0,0)));
-cage.add(ring(2.24,C_CAGE,0.50,new THREE.Euler(Math.PI/2,0,0)));
-cage.add(ring(2.06,C_CAGEIN,0.35,new THREE.Euler(0,Math.PI/2,0)));
-const pm=new THREE.MeshStandardMaterial({color:0x2a5a7a,emissive:0x1a3a5c,emissiveIntensity:.4,metalness:.6,roughness:.4});
-[[0,2.42,0],[0,-2.42,0]].forEach(p=>{
-  const s=new THREE.Mesh(new THREE.SphereGeometry(0.062,10,10),pm);
-  s.position.set(p[0],p[1],p[2]); cage.add(s);
-});
-
-const rotor=new THREE.Group(); scene.add(rotor);
-
-/* discVis — the default flywheel look. Swapped out for voxelVis when a
-   painted shape is applied; either way rotor's own quaternion IS q, so both
-   render the same physics without knowing which shape is active. */
-const discVis=new THREE.Group(); rotor.add(discVis);
-const disc=new THREE.Mesh(new THREE.CylinderGeometry(1,1,THK,52,1,false),
-  new THREE.MeshStandardMaterial({color:C_DISC,emissive:C_AX,emissiveIntensity:.12,metalness:.75,roughness:.25}));
-disc.rotation.x=Math.PI/2; discVis.add(disc);
-
-/* rim ring — vivid glow */
-discVis.add(new THREE.Mesh(new THREE.TorusGeometry(1,0.030,8,72),
-  new THREE.MeshStandardMaterial({color:C_RIM,emissive:C_RIM,emissiveIntensity:1.05,metalness:.4,roughness:.8})));
-
-/* spokes */
-const spokeM=new THREE.MeshStandardMaterial({color:C_SPOKE,emissive:C_SPOKE,emissiveIntensity:.60});
-for(let i=0;i<3;i++){
-  const s=new THREE.Mesh(new THREE.BoxGeometry(1.92,0.035,0.045),spokeM);
-  s.rotation.z=i*Math.PI/3; discVis.add(s);
-}
-
-/* c.o.m. marker — BUGFIX: z was string; now 0 */
-const mark=new THREE.Mesh(new THREE.SphereGeometry(0.08,10,10),
-  new THREE.MeshStandardMaterial({color:C_WARN,emissive:C_WARN,emissiveIntensity:1.15}));
-mark.position.set(0.85,0,0); discVis.add(mark);
-
-/* voxelVis — painted body. One shared InstancedMesh sized for the max grid
-   (VOX_N^3 cells); .count is trimmed to however many cells are actually on. */
-const voxM=new THREE.MeshStandardMaterial({color:0x1f5578,emissive:C_AX,emissiveIntensity:.35,metalness:.55,roughness:.35});
-const voxelVis=new THREE.InstancedMesh(new THREE.BoxGeometry(VOX_CELL*0.86,VOX_CELL*0.86,VOX_CELL*0.86),voxM,VOX_N*VOX_N*VOX_N);
-voxelVis.count=0; voxelVis.visible=false; rotor.add(voxelVis);
-
-/* shaft / tip */
-const shaftM=new THREE.MeshStandardMaterial({color:C_AX,emissive:C_AX,emissiveIntensity:1.4});
-const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.020,0.020,3.0,8),shaftM);
-shaft.rotation.x=Math.PI/2; rotor.add(shaft);
-const tip=new THREE.Mesh(new THREE.SphereGeometry(0.090,12,12),shaftM);
-tip.position.z=1.5; rotor.add(tip);
-
-/* L arrow — hot magenta, persistent angular momentum */
-const Larr=new THREE.ArrowHelper(new THREE.Vector3(0,0,1),new THREE.Vector3(0,0,0),2,C_MOM,0.28,0.16);
-scene.add(Larr);
-
-/* omega arrow — violet, angular velocity for direct L-vs-w comparison */
-const Warr=new THREE.ArrowHelper(new THREE.Vector3(0,0,1),new THREE.Vector3(0,0,0),2,C_OM,0.26,0.14);
-scene.add(Warr);
-
-/* inertia ellipsoid — body-fixed, semi-axes = 1/sqrt(I). Short axis = high I =
-   stable spin axis. Wireframe so the disc/voxels stay readable through it. */
-const ellip=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),
-  new THREE.MeshBasicMaterial({color:C_AX,wireframe:true,transparent:true,opacity:.34}));
-ellip.visible=false; rotor.add(ellip);
-function refreshEllipsoid(){
-  ellip.scale.set((1/Math.sqrt(IX))*ELLIPS_S,(1/Math.sqrt(IY))*ELLIPS_S,(1/Math.sqrt(IZ))*ELLIPS_S);
-}
-refreshEllipsoid();
-
-/* polhode state point — position = (w_body / sqrt(2E)) * ELLIPS_S, which sits
-   exactly on the ellipsoid above by construction (x.I.x=1 when x=w/sqrt(2E)). */
-const poleMark=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,10),
-  new THREE.MeshBasicMaterial({color:0xffffff}));
-poleMark.visible=false; rotor.add(poleMark);
-
-/* polhode trail — body-fixed, parented to rotor so it stays put in body space
-   while the whole assembly turns; traces the true path w carves on the ellipsoid */
-const poP=new Float32Array(POLHODE_N*3);
-const poG=new THREE.BufferGeometry();
-poG.setAttribute('position',new THREE.BufferAttribute(poP,3));
-const poTrail=new THREE.Line(poG,new THREE.LineBasicMaterial({color:C_OM,transparent:true,opacity:.75}));
-poTrail.visible=false; rotor.add(poTrail);
-let poN=0;
-function pushPolhode(p){
-  for(let i=Math.min(poN,POLHODE_N-1);i>0;i--){
-    poP[i*3]=poP[i*3-3]; poP[i*3+1]=poP[i*3-2]; poP[i*3+2]=poP[i*3-1];
-  }
-  poP[0]=p[0]; poP[1]=p[1]; poP[2]=p[2];
-  poN=Math.min(poN+1,POLHODE_N);
-  poG.setDrawRange(0,poN); poG.attributes.position.needsUpdate=true;
-}
-
-/* gravity arrow — vivid amber */
-const gArr=new THREE.ArrowHelper(new THREE.Vector3(0,-1,0),new THREE.Vector3(0,3.3,0),1.2,C_WARN,0.24,0.14);
-gArr.visible=false; scene.add(gArr);
-
-/* trail */
-const tp=new Float32Array(TRAIL_N*3);
-const tg=new THREE.BufferGeometry();
-tg.setAttribute('position',new THREE.BufferAttribute(tp,3));
-const trail=new THREE.Line(tg,new THREE.LineBasicMaterial({color:C_AX,transparent:true,opacity:.960}));
-scene.add(trail);
-let tn=0;
-function pushTrail(p){
-  for(let i=Math.min(tn,TRAIL_N-1);i>0;i--){
-    tp[i*3]=tp[i*3-3]; tp[i*3+1]=tp[i*3-2]; tp[i*3+2]=tp[i*3-1];
-  }
-  tp[0]=p[0]; tp[1]=p[1]; tp[2]=p[2];
-  tn=Math.min(tn+1,TRAIL_N);
-  tg.setDrawRange(0,tn); tg.attributes.position.needsUpdate=true;
-}
-
-/* CAMERA */
-let az=0.62, el=0.26, cr=CAM_R0;
-const tgt=new THREE.Vector3(0,0,0);
-function placeCam(){
-  camera.position.set(tgt.x+cr*Math.cos(el)*Math.sin(az),
-                      tgt.y+cr*Math.sin(el),
-                      tgt.z+cr*Math.cos(el)*Math.cos(az));
-  camera.lookAt(tgt);
-}
-
-/* INPUT */
-const cv=renderer.domElement;
-let drag=null, two=false, pinch=null, mid=null;
-cv.addEventListener('pointerdown',e=>{
-  if(two)return;
-  drag={x:e.clientX,y:e.clientY,id:e.pointerId};
-  cv.setPointerCapture(e.pointerId);
-});
-cv.addEventListener('pointermove',e=>{
-  if(two){drag=null;return;}
-  if(!drag||drag.id!==e.pointerId)return;
-  az-=(e.clientX-drag.x)*ORB_K;
-  el=clamp(el+(e.clientY-drag.y)*ORB_K,-1.4,1.4);
-  drag.x=e.clientX; drag.y=e.clientY;
-});
-cv.addEventListener('pointerup',()=>{drag=null;});
-cv.addEventListener('pointercancel',()=>{drag=null;});
-
-const mp=t=>({x:(t[0].clientX+t[1].clientX)/2,y:(t[0].clientY+t[1].clientY)/2});
-cv.addEventListener('touchstart',e=>{
-  if(e.touches.length===2){
-    two=true; drag=null;
-    pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
-                     e.touches[0].clientY-e.touches[1].clientY);
-    mid=mp(e.touches);
-  }
-},{passive:false});
-cv.addEventListener('touchmove',e=>{
-  if(e.touches.length!==2)return;
-  e.preventDefault(); two=true;
-  const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
-                     e.touches[0].clientY-e.touches[1].clientY);
-  if(pinch)cr=clamp(cr*(pinch/d),CAM_MIN,CAM_MAX);
-  pinch=d;
-  const m=mp(e.touches);
-  if(mid){
-    const f=new THREE.Vector3(); camera.getWorldDirection(f);
-    const rt=new THREE.Vector3().crossVectors(f,camera.up).normalize();
-    const up=new THREE.Vector3().crossVectors(rt,f).normalize();
-    const k=cr*PAN_K;
-    tgt.addScaledVector(rt,-(m.x-mid.x)*k).addScaledVector(up,(m.y-mid.y)*k);
-  }
-  mid=m;
-},{passive:false});
-const endTouch=e=>{if(!e.touches||e.touches.length<2){pinch=null;mid=null;two=false;}};
-cv.addEventListener('touchend',endTouch);
-cv.addEventListener('touchcancel',endTouch);
-
-/* FORCE pad */
-const pad=document.getElementById('pad'), knob=document.getElementById('knob');
-function padSet(cx,cy){
-  const r=pad.getBoundingClientRect();
-  let x=(cx-r.left)/r.width*2-1, y=(cy-r.top)/r.height*2-1;
-  const m=Math.hypot(x,y); if(m>1){x/=m;y/=m;}
-  padV=[x,y];
-  const kw=knob.offsetWidth||24, k=(r.width-kw)/2;
-  knob.style.left=(r.width/2-kw/2+x*k)+'px';
-  knob.style.top=(r.height/2-kw/2+y*k)+'px';
-  knob.classList.toggle('hot',m>0.6);
-}
-function padOff(){
-  padOn=false; padV=[0,0]; padTorque=[0,0,0];
-  knob.style.left=''; knob.style.top=''; knob.classList.remove('hot');
-}
-pad.addEventListener('pointerdown',e=>{
-  padOn=true; pad.setPointerCapture(e.pointerId);
-  padSet(e.clientX,e.clientY); e.preventDefault();
-});
-pad.addEventListener('pointermove',e=>{if(padOn)padSet(e.clientX,e.clientY);});
-pad.addEventListener('pointerup',padOff);
-pad.addEventListener('pointercancel',padOff);
-function updatePadTorque(){
-  if(!padOn||(!padV[0]&&!padV[1])){padTorque=[0,0,0];return;}
-  const f=new THREE.Vector3(); camera.getWorldDirection(f);
-  const rt=new THREE.Vector3().crossVectors(f,camera.up).normalize();
-  const up=new THREE.Vector3().crossVectors(rt,f).normalize();
-  const F=[rt.x*padV[0]*PAD_N-up.x*padV[1]*PAD_N,
-           rt.y*padV[0]*PAD_N-up.y*padV[1]*PAD_N,
-           rt.z*padV[0]*PAD_N-up.z*padV[1]*PAD_N];
-  padTorque=cross(spinAxis(q).map(v=>v*PAD_ARM),F);
-}
-
-/* CONTROLS */
-const sSpin=document.getElementById('sSpin'), lSpin=document.getElementById('lSpin');
-const sCom=document.getElementById('sCom'),  lCom=document.getElementById('lCom');
-function applySpin(rev){
-  const w=2*Math.PI*rev, ax=spinAxis(q), la=dot(L,ax);
-  L=[L[0]-ax[0]*la+ax[0]*IZ*w,
-     L[1]-ax[1]*la+ax[1]*IZ*w,
-     L[2]-ax[2]*la+ax[2]*IZ*w];
-}
-sSpin.addEventListener('input',()=>{
-  const r=parseFloat(sSpin.value);
-  lSpin.textContent=r.toFixed(1)+' r/s';
-  applySpin(r);
-});
-sCom.addEventListener('input',()=>{
-  com=parseFloat(sCom.value);
-  lCom.textContent=com.toFixed(2)+' m';
-});
-
-const bGrav=document.getElementById('bGrav'), bFric=document.getElementById('bFric'),
-      bTilt=document.getElementById('bTilt'), bReset=document.getElementById('bReset'),
-      bNudge=document.getElementById('bNudge'), bEllip=document.getElementById('bEllip'),
-      bVox=document.getElementById('bVox');
-let ellipsoidOn=false;
-
-/* ============================ VOXEL BODY ============================
-   Paint a 5x5x5 grid, compute its real inertia tensor (with cross terms),
-   Jacobi-diagonalize it, and re-express the shape in that principal-axis
-   frame so the existing diagonal-only physics (omega/energy/torque all
-   just divide by IX/IY/IZ) works completely unmodified for ANY shape —
-   symmetric or fully asymmetric. Picking which principal axis becomes
-   body z (via High/Mid/Low I) is what exposes the intermediate-axis flip. */
-const VOX_C=(VOX_N-1)/2;
-const voxGrid=new Uint8Array(VOX_N*VOX_N*VOX_N);
-const vIdx=(i,j,k)=>i+VOX_N*(j+VOX_N*k);
-let curLayer=Math.floor(VOX_N/2), axisPick='hi';
-
-const shapeWrap=document.getElementById('shapeWrap'), spGrid=document.getElementById('spGrid'),
-      spLyLbl=document.getElementById('spLyLbl'), spInertia=document.getElementById('spInertia'),
-      spAxHi=document.getElementById('spAxHi'), spAxMid=document.getElementById('spAxMid'), spAxLo=document.getElementById('spAxLo');
-const vxCells=[];
-for(let j=VOX_N-1;j>=0;j--){
-  for(let i=0;i<VOX_N;i++){
-    const c=document.createElement('div'); c.className='vx';
-    c.addEventListener('click',()=>{
-      const idx=vIdx(i,j,curLayer); voxGrid[idx]=voxGrid[idx]?0:1;
-      c.classList.toggle('on',!!voxGrid[idx]);
-    });
-    spGrid.appendChild(c); vxCells.push({el:c,i,j});
-  }
-}
-function refreshGridUI(){
-  spLyLbl.textContent='layer '+(curLayer+1)+' / '+VOX_N;
-  vxCells.forEach(cc=>cc.el.classList.toggle('on',!!voxGrid[vIdx(cc.i,cc.j,curLayer)]));
-}
-document.getElementById('spLyDn').addEventListener('click',()=>{curLayer=clamp(curLayer-1,0,VOX_N-1);refreshGridUI();});
-document.getElementById('spLyUp').addEventListener('click',()=>{curLayer=clamp(curLayer+1,0,VOX_N-1);refreshGridUI();});
-
-function setAxisPick(p){
-  axisPick=p;
-  spAxHi.classList.toggle('on',p==='hi'); spAxMid.classList.toggle('on',p==='mid'); spAxLo.classList.toggle('on',p==='lo');
-}
-spAxHi.addEventListener('click',()=>setAxisPick('hi'));
-spAxMid.addEventListener('click',()=>setAxisPick('mid'));
-spAxLo.addEventListener('click',()=>setAxisPick('lo'));
-
-document.getElementById('spClear').addEventListener('click',()=>{
-  voxGrid.fill(0); refreshGridUI(); spInertia.textContent='cleared — paint blocks, then Apply';
-});
-document.getElementById('spDisc').addEventListener('click',()=>{revertToDisc(); shapeWrap.classList.add('hid');});
-document.getElementById('spApply').addEventListener('click',()=>{
-  if(applyVoxelShape()) shapeWrap.classList.add('hid');
-});
-document.getElementById('spClose').addEventListener('click',()=>shapeWrap.classList.add('hid'));
-bVox.addEventListener('click',()=>{refreshGridUI(); shapeWrap.classList.remove('hid');});
-
-const _mtx=new THREE.Matrix4(), _pos=new THREE.Vector3(), _q0=new THREE.Quaternion(), _sc=new THREE.Vector3(1,1,1);
-function stopMotion(){
-  L=[0,0,0]; sSpin.value=0; lSpin.textContent='0.0 r/s';
-  tn=0; tg.setDrawRange(0,0); poN=0; poG.setDrawRange(0,0);
-  nutBuf.length=0; precS=0; havePrev=false;
-}
-function revertToDisc(){
-  IX=DISC_IX; IY=DISC_IY; IZ=DISC_IZ; shapeR=RAD;
-  discVis.visible=true; voxelVis.visible=false; voxelVis.count=0;
-  refreshEllipsoid(); shaft.scale.set(1,1,1); tip.position.z=1.5;
-  stopMotion();
-  spInertia.textContent='back to the default disc';
-  flash('back to the default disc');
-}
-function applyVoxelShape(){
-  const cells=[];
-  for(let k=0;k<VOX_N;k++)for(let j=0;j<VOX_N;j++)for(let i=0;i<VOX_N;i++)
-    if(voxGrid[vIdx(i,j,k)]) cells.push([(i-VOX_C)*VOX_CELL,(j-VOX_C)*VOX_CELL,(k-VOX_C)*VOX_CELL]);
-  if(cells.length<1){ flash('paint at least one block first'); return false; }
-
-  const n=cells.length, m=1/n;
-  let cx=0,cy=0,cz=0;
-  cells.forEach(p=>{cx+=p[0];cy+=p[1];cz+=p[2];});
-  cx*=m; cy*=m; cz*=m;
-
-  let sxx=0,syy=0,szz=0,sxy=0,sxz=0,syz=0;
-  cells.forEach(p=>{
-    const dx=p[0]-cx, dy=p[1]-cy, dz=p[2]-cz;
-    sxx+=m*(dy*dy+dz*dz); syy+=m*(dx*dx+dz*dz); szz+=m*(dx*dx+dy*dy);
-    sxy-=m*dx*dy; sxz-=m*dx*dz; syz-=m*dy*dz;
+  }).catch(e => {
+    // non-iOS — just start
+    status.textContent = 'starting…';
+    startInstrument();
   });
-  const self=(1/6)*VOX_CELL*VOX_CELL;   /* each cube's own inertia about its own center, summed */
-  sxx+=self; syy+=self; szz+=self;
-
-  const eig=jacobiEig3([[sxx,sxy,sxz],[sxy,syy,syz],[sxz,syz,szz]]);
-  const order=[0,1,2].sort((a,b)=>eig.val[a]-eig.val[b]); /* low, mid, high */
-  const pick={hi:[order[0],order[1],order[2]], mid:[order[0],order[2],order[1]], lo:[order[1],order[2],order[0]]}[axisPick];
-  let ex=eig.vec[pick[0]], ezI=pick[2];
-  let ez=eig.vec[ezI];
-  /* Gram-Schmidt to guarantee an exact right-handed orthonormal frame,
-     regardless of Jacobi's arbitrary eigenvector signs/order. */
-  const nz=Math.hypot(ez[0],ez[1],ez[2])||1; ez=[ez[0]/nz,ez[1]/nz,ez[2]/nz];
-  let dxp=dot(ex,ez); ex=[ex[0]-dxp*ez[0],ex[1]-dxp*ez[1],ex[2]-dxp*ez[2]];
-  const nx=Math.hypot(ex[0],ex[1],ex[2])||1; ex=[ex[0]/nx,ex[1]/nx,ex[2]/nx];
-  const ey=cross(ez,ex);
-
-  const IXn=Math.max(eig.val[pick[0]],1e-4), IYn=Math.max(eig.val[pick[1]],1e-4), IZn=Math.max(eig.val[ezI],1e-4);
-
-  let maxR=0;
-  const bodyPos=cells.map(p=>{
-    const d=[p[0]-cx,p[1]-cy,p[2]-cz];
-    const bp=[dot(ex,d),dot(ey,d),dot(ez,d)];
-    const r=len(bp); if(r>maxR)maxR=r;
-    return bp;
-  });
-
-  bodyPos.forEach((bp,idx)=>{
-    _pos.set(bp[0],bp[1],bp[2]); _mtx.compose(_pos,_q0,_sc);
-    voxelVis.setMatrixAt(idx,_mtx);
-  });
-  voxelVis.count=n; voxelVis.instanceMatrix.needsUpdate=true;
-  voxelVis.visible=true; discVis.visible=false;
-
-  IX=IXn; IY=IYn; IZ=IZn;
-  shapeR=maxR+VOX_CELL*0.6;
-  refreshEllipsoid();
-  shaft.scale.set(1,shapeR,1); tip.position.z=1.5*shapeR;
-  stopMotion();
-
-  const lbl={hi:'High I\u2192Z (most stable)',mid:'Mid I\u2192Z (watch it tumble)',lo:'Low I\u2192Z (also stable)'}[axisPick];
-  spInertia.innerHTML=n+' blocks \u00B7 <b>Ix</b> '+IX.toFixed(3)+' <b>Iy</b> '+IY.toFixed(3)+' <b>Iz</b> '+IZ.toFixed(3);
-  flash(lbl+' \u2014 spin it up and see what happens');
-  return true;
 }
 
-function flash(t){
-  const f=document.getElementById('flash');
-  f.textContent=t||''; f.style.opacity=t?'1':'0';
-  if(t){clearTimeout(flash.t); flash.t=setTimeout(()=>f.style.opacity='0',2600);}
-}
-
-bGrav.addEventListener('click',()=>{
-  gravOn=!gravOn; bGrav.classList.toggle('on',gravOn); gArr.visible=gravOn;
-  if(gravOn) flash(len(L)<1.5 ? 'gravity on \u2014 too slow, it will just fall'
-                              : 'gravity on \u2014 it precesses instead of falling');
-});
-bFric.addEventListener('click',()=>{fricOn=!fricOn;bFric.classList.toggle('on',fricOn);});
-bEllip.addEventListener('click',()=>{
-  ellipsoidOn=!ellipsoidOn; bEllip.classList.toggle('on',ellipsoidOn);
-  ellip.visible=ellipsoidOn; poleMark.visible=ellipsoidOn; poTrail.visible=ellipsoidOn;
-  poN=0; poG.setDrawRange(0,0);
-  if(ellipsoidOn) flash('ellipsoid = 1/\u221AI per axis \u2014 short axis is the stable spin axis. white dot traces \u03c9 on its surface');
-});
-bNudge.addEventListener('click',()=>{
-  const f=new THREE.Vector3(); camera.getWorldDirection(f);
-  const rt=new THREE.Vector3().crossVectors(f,camera.up).normalize();
-  const d=cross(spinAxis(q),[rt.x,rt.y,rt.z]);
-  const dl=len(d)||1;
-  const J=Math.max(0.35,len(L)*0.06);
-  L=[L[0]+d[0]/dl*J, L[1]+d[1]/dl*J, L[2]+d[2]/dl*J];
-  flash('impulse \u2014 fast spin absorbs it, slow spin tumbles');
-});
-bReset.addEventListener('click',()=>{
-  initOrientation();
-  L=[0,0,0]; tn=0; tg.setDrawRange(0,0);
-  poN=0; poG.setDrawRange(0,0);
-  sSpin.value=0; lSpin.textContent='0.0 r/s';
-  ref=null; tgt.set(0,0,0); cr=CAM_R0; az=0.62; el=0.26;
-  nutBuf.length=0; precS=0; havePrev=false;
-  flash('reset');
-});
-
-const deckBody=document.getElementById('body'), gripL=document.getElementById('gripL');
-document.getElementById('grip').addEventListener('click',()=>{
-  const h=deckBody.classList.toggle('hid');
-  gripL.textContent=h?'\u25B8 deck':'\u25BE deck';
-});
-
-/* DEVICE ORIENTATION -> cage only */
-let tiltOn=false, ref=null, cageDeg=0;
-const dq=new THREE.Quaternion(), zee=new THREE.Vector3(0,0,1), eu=new THREE.Euler(),
-      qa=new THREE.Quaternion(), qb=new THREE.Quaternion(-Math.sqrt(0.5),0,0,Math.sqrt(0.5));
-function onOrient(e){
-  if(e.alpha===null||e.alpha===undefined)return;
-  const x=THREE.MathUtils.degToRad(e.beta||0),
-        y=THREE.MathUtils.degToRad(e.gamma||0),
-        z=THREE.MathUtils.degToRad(e.alpha||0);
-  const o=THREE.MathUtils.degToRad((screen.orientation&&screen.orientation.angle)||window.orientation||0);
-  eu.set(x,y,-z,'YXZ');
-  dq.setFromEuler(eu); dq.multiply(qb); dq.multiply(qa.setFromAxisAngle(zee,-o));
-  if(!ref) ref=dq.clone();
-}
-bTilt.addEventListener('click',()=>{
-  if(tiltOn){
-    tiltOn=false; window.removeEventListener('deviceorientation',onOrient);
-    cage.quaternion.identity(); bTilt.classList.remove('on'); bTilt.textContent='Disturb';
-    return;
+// auto-start on non-iOS
+window.addEventListener('DOMContentLoaded', () => {
+  const needsGate = typeof DeviceMotionEvent !== 'undefined' &&
+                    typeof DeviceMotionEvent.requestPermission === 'function';
+  if (!needsGate) {
+    startInstrument();
   }
-  const go=()=>{
-    window.addEventListener('deviceorientation',onOrient);
-    tiltOn=true; ref=null; bTilt.classList.add('on'); bTilt.textContent='Disturb \u25CF';
-    flash('tilt the phone \u2014 the cage turns, the rotor does not');
-  };
-  if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){
-    DeviceOrientationEvent.requestPermission()
-      .then(s=>{s==='granted'?go():flash('motion permission denied');})
-      .catch(()=>flash('motion sensors unavailable here'));
-  } else go();
 });
-const rq=new THREE.Quaternion();
-function updateCage(){
-  if(tiltOn&&ref){
-    rq.copy(ref).invert().multiply(dq);
-    cage.quaternion.copy(rq);
-    cageDeg=THREE.MathUtils.radToDeg(2*Math.acos(clamp(Math.abs(rq.w),-1,1)));
-  } else cageDeg=0;
-}
 
-/* TELEMETRY */
-let prevAz=0, havePrev=false, precS=0;
-const nutBuf=[];
-const E_=id=>document.getElementById(id);
-function telemetry(dt){
-  const ax=spinAxis(q), Lm=len(L);
-  const spin=dot(L,ax)/IZ/(2*Math.PI);
-  const polar=Math.acos(clamp(ax[1],-1,1))*180/Math.PI;
+// ═══════════════════════════════════════════════ start
 
-  const hm=Math.hypot(ax[0],ax[2]);
-  if(hm>VERT_EPS){
-    const a=Math.atan2(ax[2],ax[0]);
-    if(havePrev){
-      let d=a-prevAz;
-      while(d>Math.PI)d-=2*Math.PI;
-      while(d<-Math.PI)d+=2*Math.PI;
-      precS+=((d/Math.max(dt,1e-4))*180/Math.PI - precS)*PREC_LP;
-    }
-    prevAz=a; havePrev=true;
-    E_('vPrec').textContent=precS.toFixed(2)+'\u00B0/s';
+function startInstrument() {
+  document.getElementById('perm-screen').style.display = 'none';
+  document.getElementById('main').style.display = 'block';
+  document.getElementById('pulse-dot').classList.remove('off');
+
+  window.addEventListener('devicemotion', onMotion);
+  window.addEventListener('deviceorientation', onOrientation);
+
+  // try absolute orientation
+  if ('ondeviceorientationabsolute' in window) {
+    window.addEventListener('deviceorientationabsolute', onAbsOrientation);
+    document.getElementById('st-absapi').textContent = 'available';
+    S.ori.abs = true;
   } else {
-    havePrev=false;
-    E_('vPrec').textContent='\u2014';
+    document.getElementById('st-absapi').textContent = 'not available';
   }
 
-  nutBuf.push(polar); if(nutBuf.length>NUT_WIN)nutBuf.shift();
-  let lo=1e9,hi=-1e9;
-  for(let i=0;i<nutBuf.length;i++){if(nutBuf[i]<lo)lo=nutBuf[i]; if(nutBuf[i]>hi)hi=nutBuf[i];}
-  E_('vNut').textContent=(nutBuf.length>4?(hi-lo):0).toFixed(2)+'\u00B0';
-
-  E_('vSpin').textContent=spin.toFixed(2)+' r/s';
-  E_('vTilt').textContent=polar.toFixed(1)+'\u00B0';
-  E_('vL').textContent=Lm.toFixed(2);
-  E_('vE').textContent=energy(q,L).toFixed(2)+' J';
-  E_('vSub').textContent=String(lastSub);
-
-  /* stability state — how tightly L stays locked to the body spin axis.
-     Stable -> Marginal -> Unstable -> Tumbling as alignment falls off. */
-  const rig=Lm>1e-4?Math.abs(dot(L,ax))/Lm:0;
-  const vs=E_('vStab');
-  if(Lm<0.04){vs.textContent='IDLE'; vs.className='v cream';}
-  else if(rig>0.92){vs.textContent='STABLE'; vs.className='v';}
-  else if(rig>0.70){vs.textContent='MARGINAL'; vs.className='v cream';}
-  else if(rig>0.35){vs.textContent='UNSTABLE'; vs.className='v warn';}
-  else {vs.textContent='TUMBLING'; vs.className='v mom';}
+  requestAnimationFrame(drawAll);
+  setInterval(updateStats, 500);
 }
 
-/* LOOP */
-const _q=new THREE.Quaternion(), _v=new THREE.Vector3();
-let last=performance.now();
-function frame(now){
-  let dt=(now-last)/1000; last=now;
-  if(dt>DT_CAP)dt=DT_CAP;
-  if(dt<=0)dt=1/60;
+// ═══════════════════════════════════════════════ event handlers
 
-  updateCage();
-  updatePadTorque();
-  advance(dt);
+function onMotion(e) {
+  const now = performance.now();
+  S.events++;
 
-  _q.set(q[0],q[1],q[2],q[3]);
-  rotor.quaternion.copy(_q);
+  // rotation rate
+  const r = e.rotationRate || {};
+  S.rot.a = r.alpha || 0;
+  S.rot.b = r.beta  || 0;
+  S.rot.g = r.gamma || 0;
 
-  const Lm=len(L);
-  if(Lm>1e-5){
-    _v.set(L[0]/Lm,L[1]/Lm,L[2]/Lm);
-    Larr.setDirection(_v);
-    Larr.setLength(clamp(0.3+Lm*0.055,0.3,3.3),0.28,0.16);
-    Larr.visible=true;
-  } else Larr.visible=false;
+  // acceleration (no gravity)
+  const a = e.acceleration || {};
+  S.acc.x = a.x || 0;
+  S.acc.y = a.y || 0;
+  S.acc.z = a.z || 0;
 
-  const w=omega(q,L), wm=len(w);
-  if(wm>1e-5){
-    _v.set(w[0]/wm,w[1]/wm,w[2]/wm);
-    Warr.setDirection(_v);
-    Warr.setLength(clamp(0.3+wm*0.04,0.3,3.3),0.26,0.14);
-    Warr.visible=true;
-  } else Warr.visible=false;
+  // acceleration with gravity
+  const ag = e.accelerationIncludingGravity || {};
+  S.grav.x = ag.x || 0;
+  S.grav.y = ag.y || 0;
+  S.grav.z = ag.z || 0;
 
-  if(ellipsoidOn){
-    const E=energy(q,L);
-    if(E>E_EPS){
-      const Lb=qrot(qcon(q),L), k=ELLIPS_S/Math.sqrt(2*E);
-      const px=Lb[0]/IX*k, py=Lb[1]/IY*k, pz=Lb[2]/IZ*k;
-      poleMark.position.set(px,py,pz); poleMark.visible=true;
-      pushPolhode([px,py,pz]); poTrail.visible=true;
-    } else { poleMark.visible=false; poTrail.visible=false; }
+  // interval
+  if (e.interval) S.interval_ms = e.interval;
+
+  // hz tracking
+  if (S.prevT) {
+    const dt = now - S.prevT;
+    S.hzBuf.push(1000 / dt);
+    if (S.hzBuf.length > 30) S.hzBuf.shift();
+    S.lastHz = S.hzBuf.reduce((a,b)=>a+b,0) / S.hzBuf.length;
   }
 
-  const ax=spinAxis(q);
-  const tr=shapeR*2.05;
-  pushTrail([ax[0]*tr,ax[1]*tr,ax[2]*tr]);
+  // derived
+  S.rotMag  = Math.sqrt(S.rot.a**2 + S.rot.b**2 + S.rot.g**2);
+  S.accMag  = Math.sqrt(S.acc.x**2 + S.acc.y**2 + S.acc.z**2);
+  S.gravMag = Math.sqrt(S.grav.x**2 + S.grav.y**2 + S.grav.z**2);
 
-  telemetry(dt);
-  placeCam();
-  renderer.render(scene,camera);
-  requestAnimationFrame(frame);
+  // tilt from vertical (angle of gravity vector from [0,0,-g])
+  if (S.gravMag > 0.5) {
+    const cosT = Math.abs(S.grav.z) / S.gravMag;
+    S.tilt = Math.acos(Math.min(1, cosT)) * 180 / Math.PI;
+  }
+
+  // angular jerk
+  if (S.prevT) {
+    const dt = (now - S.prevT) / 1000;
+    if (dt > 0) {
+      const da = S.rot.a - S.prevRot.a;
+      const db = S.rot.b - S.prevRot.b;
+      const dg = S.rot.g - S.prevRot.g;
+      S.jerk = Math.sqrt(da**2 + db**2 + dg**2) / dt;
+    }
+  }
+  S.prevRot = { ...S.rot };
+  S.prevT = now;
+
+  // rms window (accel magnitude)
+  S.rmsBuf.push(S.accMag);
+  if (S.rmsBuf.length > 30) S.rmsBuf.shift();
+
+  // peak window
+  S.peakWindow.push(S.rotMag);
+  if (S.peakWindow.length > S.PEAK_WIN) S.peakWindow.shift();
+
+  // session peaks
+  if (S.rotMag > S.peakRot) S.peakRot = S.rotMag;
+  if (S.accMag > S.peakAcc) S.peakAcc = S.accMag;
+
+  // gesture detection
+  if (S.accMag > 15 && !S.stillActive) {
+    S.shakes++;
+    logEvent('shake', `shake! |a|=${S.accMag.toFixed(1)} m/s²`);
+  }
+  const stillNow = S.accMag < 0.3 && S.rotMag < 1;
+  if (stillNow && !S.stillActive) {
+    S.stills++;
+    S.stillActive = true;
+    logEvent('still', 'device still');
+  } else if (!stillNow) {
+    S.stillActive = false;
+  }
+  const flipNow = Math.abs(S.ori.b) > 120;
+  if (flipNow && !S.flipActive) {
+    S.flips++;
+    S.flipActive = true;
+    logEvent('flip', `flip! β=${S.ori.b.toFixed(1)}°`);
+  } else if (!flipNow) {
+    S.flipActive = false;
+  }
+  if (S.gravMag < 1.0 && S.gravMag > 0.01) {
+    S.drops++;
+    logEvent('drop', `free-fall! |g|=${S.gravMag.toFixed(2)} m/s²`);
+  }
+
+  // history buffers
+  pushH(S.gyroH.a, S.rot.a);
+  pushH(S.gyroH.b, S.rot.b);
+  pushH(S.gyroH.g, S.rot.g);
+  pushH(S.accH.x, S.acc.x);
+  pushH(S.accH.y, S.acc.y);
+  pushH(S.accH.z, S.acc.z);
+  pushH(S.accH.m, S.accMag);
+
+  // fft buffer
+  S.fftBuf.push(S.accMag);
+  if (S.fftBuf.length > S.FFT_N) S.fftBuf.shift();
+
+  // polhode
+  S.polhode.push({ a: S.rot.a, b: S.rot.b, g: S.rot.g });
+  if (S.polhode.length > S.POLHODE_LEN) S.polhode.shift();
+
+  // record
+  if (S.recording) {
+    S.recData.push({
+      t: now.toFixed(1),
+      ra: S.rot.a.toFixed(3), rb: S.rot.b.toFixed(3), rg: S.rot.g.toFixed(3),
+      ax: S.acc.x.toFixed(3), ay: S.acc.y.toFixed(3), az: S.acc.z.toFixed(3),
+      gx: S.grav.x.toFixed(3), gy: S.grav.y.toFixed(3), gz: S.grav.z.toFixed(3),
+      oa: S.ori.a.toFixed(2), ob: S.ori.b.toFixed(2), og: S.ori.g.toFixed(2),
+    });
+  }
 }
 
-function resize(){
-  const w=view.clientWidth, h=view.clientHeight;
-  renderer.setSize(w,h);
-  camera.aspect=w/h; camera.updateProjectionMatrix();
+function onOrientation(e) {
+  if (!S.ori.abs) {
+    S.ori.a = e.alpha || 0;
+    S.ori.b = e.beta  || 0;
+    S.ori.g = e.gamma || 0;
+  }
 }
-window.addEventListener('resize',resize);
-window.addEventListener('orientationchange',()=>setTimeout(resize,320));
-resize(); requestAnimationFrame(resize); placeCam();
 
-/* INIT: tilt the axis TILT_INIT degrees off vertical, pure axial spin */
-function initOrientation(){
-  const p=TILT_INIT*Math.PI/180;
-  const th=Math.atan2(-Math.cos(p),Math.sin(p));
-  q=qnrm([Math.sin(th/2),0,0,Math.cos(th/2)]);
+function onAbsOrientation(e) {
+  S.ori.a = e.alpha || 0;
+  S.ori.b = e.beta  || 0;
+  S.ori.g = e.gamma || 0;
 }
-initOrientation();
-sSpin.value=SPIN_INIT; lSpin.textContent=SPIN_INIT.toFixed(1)+' r/s'; applySpin(SPIN_INIT);
-lCom.textContent=COM_DEF.toFixed(2)+' m';
-flash('1 finger orbit \u00B7 2 finger pan/zoom \u00B7 pink=L violet=\u03c9 \u00B7 Voxels = paint your own body');
-requestAnimationFrame(frame);
-})();
+
+function pushH(arr, v) {
+  arr.push(v);
+  if (arr.length > S.SCOPE_LEN) arr.shift();
+}
+
+// ═══════════════════════════════════════════════ DOM readout updates
+
+function updateReadouts() {
+  // gyro
+  setVal('ra', S.rot.a, 360, '#57f2a1', 'ra-bar');
+  setVal('rb', S.rot.b, 360, '#57b4f2', 'rb-bar');
+  setVal('rg', S.rot.g, 360, '#c957f2', 'rg-bar');
+  // orientation
+  setVal('oa', S.ori.a, 360, '#57f2a1', 'oa-bar');
+  setVal('ob', S.ori.b, 180, '#57b4f2', 'ob-bar');
+  setVal('og', S.ori.g, 90,  '#c957f2', 'og-bar');
+  // accel
+  setVal('ax', S.acc.x, 20, '#57f2a1', 'ax-bar');
+  setVal('ay', S.acc.y, 20, '#57b4f2', 'ay-bar');
+  setVal('az', S.acc.z, 20, '#c957f2', 'az-bar');
+  // grav
+  setText('gx', S.grav.x.toFixed(2));
+  setText('gy', S.grav.y.toFixed(2));
+  setText('gz', S.grav.z.toFixed(2));
+  // derived
+  setText('d-rot',  S.rotMag.toFixed(1));
+  setText('d-amag', S.accMag.toFixed(2));
+  setText('d-gmag', S.gravMag.toFixed(2));
+  setText('d-tilt', S.tilt.toFixed(1));
+  setText('d-jerk', S.jerk.toFixed(1));
+  setText('d-hz',   S.lastHz.toFixed(1));
+  setText('hz-badge', S.lastHz.toFixed(1) + ' Hz');
+
+  // heading + cardinal
+  const head = S.ori.a;
+  setText('d-head', head.toFixed(1));
+  const cards = ['N','NE','E','SE','S','SW','W','NW','N'];
+  setText('d-card', cards[Math.round(head / 45) % 8]);
+  setText('d-abs', S.ori.abs ? 'absolute (mag)' : 'relative (gravity)');
+
+  // peak (rolling window)
+  const winPeak = S.peakWindow.length ? Math.max(...S.peakWindow) : 0;
+  setText('d-peak', winPeak.toFixed(1));
+
+  // rms
+  const rms = S.rmsBuf.length
+    ? Math.sqrt(S.rmsBuf.reduce((s,v)=>s+v*v,0)/S.rmsBuf.length)
+    : 0;
+  setText('d-rms', rms.toFixed(2));
+
+  // color axis vals by magnitude
+  colorByMag('ra', Math.abs(S.rot.a), 200);
+  colorByMag('rb', Math.abs(S.rot.b), 200);
+  colorByMag('rg', Math.abs(S.rot.g), 200);
+  colorByMag('ax', Math.abs(S.acc.x), 10);
+  colorByMag('ay', Math.abs(S.acc.y), 10);
+  colorByMag('az', Math.abs(S.acc.z), 10);
+}
+
+function setVal(id, val, max, color, barId) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val.toFixed(1);
+  if (barId) {
+    const b = document.getElementById(barId);
+    if (b) {
+      const pct = Math.min(100, (Math.abs(val) / max) * 100);
+      b.style.width = pct + '%';
+      b.style.background = color;
+    }
+  }
+}
+function setText(id, v) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = v;
+}
+function colorByMag(id, v, threshold) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (v > threshold * 0.8)      el.style.color = 'var(--red)';
+  else if (v > threshold * 0.4) el.style.color = 'var(--yel)';
+  else                           el.style.color = '';
+}
+
+// ═══════════════════════════════════════════════ stats
+
+function updateStats() {
+  const dur = Math.floor((Date.now() - S.startT) / 1000);
+  const m = Math.floor(dur / 60), s = dur % 60;
+  setText('st-dur',     `${m}m ${s}s`);
+  setText('st-ev',      S.events.toLocaleString());
+  setText('st-peakrot', S.peakRot.toFixed(1) + ' °/s');
+  setText('st-peakacc', S.peakAcc.toFixed(2) + ' m/s²');
+  setText('st-shakes',  S.shakes);
+  setText('st-stills',  S.stills);
+  setText('st-flips',   S.flips);
+  setText('st-drops',   S.drops);
+  setText('st-int',     S.interval_ms ? S.interval_ms.toFixed(1) + ' ms' : '--');
+
+  if (S.recording) {
+    const kb = (JSON.stringify(S.recData).length / 1024).toFixed(1);
+    setText('rec-count', S.recData.length);
+    setText('rec-size',  kb + ' KB');
+  }
+}
+
+// ═══════════════════════════════════════════════ event log
+
+const LOG_MAX = 60;
+const logLines = [];
+function logEvent(type, msg) {
+  const cls = { shake:'ev-shake', still:'ev-still', flip:'ev-flip', drop:'ev-drop' }[type] || '';
+  const ts = new Date().toLocaleTimeString('en', { hour12: false,
+    hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  logLines.unshift(`<p class="ev-line ${cls}">[${ts}] ${msg}</p>`);
+  if (logLines.length > LOG_MAX) logLines.pop();
+  document.getElementById('event-log').innerHTML = logLines.join('');
+}
+
+// ═══════════════════════════════════════════════ record / export
+
+function toggleRec() {
+  S.recording = !S.recording;
+  const btn = document.getElementById('rec-btn');
+  const badge = document.getElementById('rec-badge');
+  if (S.recording) {
+    btn.classList.add('armed');
+    badge.style.display = 'flex';
+    logEvent('still', 'recording started');
+  } else {
+    btn.classList.remove('armed');
+    badge.style.display = 'none';
+    logEvent('still', `recording stopped — ${S.recData.length} samples`);
+  }
+}
+
+function exportCSV() {
+  if (!S.recData.length) { alert('No data recorded yet'); return; }
+  const cols = Object.keys(S.recData[0]);
+  const rows = [cols.join(','), ...S.recData.map(r => cols.map(c=>r[c]).join(','))];
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `gyro_probe_${Date.now()}.csv`;
+  a.click();
+}
+
+function clearStats() {
+  Object.assign(S, {
+    events:0, peakRot:0, peakAcc:0, shakes:0, stills:0, flips:0, drops:0,
+    startT: Date.now(), recData:[], recording: false,
+  });
+  document.getElementById('rec-btn').classList.remove('armed');
+  document.getElementById('rec-badge').style.display = 'none';
+  logLines.length = 0;
+  document.getElementById('event-log').innerHTML = '';
+}
+
+// ═══════════════════════════════════════════════ DRAW LOOP
+
+function drawAll() {
+  updateReadouts();
+  drawOriRing();
+  drawSphere();
+  drawGravBubble();
+  drawScope('gyro-scope',
+    [S.gyroH.a, S.gyroH.b, S.gyroH.g],
+    ['#57f2a1','#57b4f2','#c957f2'],
+    400, ['α','β','γ']);
+  drawScope('acc-scope',
+    [S.accH.x, S.accH.y, S.accH.z, S.accH.m],
+    ['#57f2a1','#57b4f2','#c957f2','#f2c057'],
+    25, ['x','y','z','|a|']);
+  drawFFT();
+  drawPolhode();
+  requestAnimationFrame(drawAll);
+}
+
+// ── orientation ring (compass + pitch/roll indicator)
+function drawOriRing() {
+  const c = document.getElementById('ori-ring');
+  const W = c.width, H = c.height, cx = W/2, cy = H/2, R = W/2 - 8;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0,0,W,H);
+
+  // outer ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI*2);
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // tick marks + cardinal labels
+  const cards = ['N','NE','E','SE','S','SW','W','NW'];
+  for (let i = 0; i < 36; i++) {
+    const a = (i * 10 - 90) * Math.PI / 180;
+    const major = i % 9 === 0;
+    const mid   = i % 3 === 0;
+    const len   = major ? 12 : mid ? 7 : 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a)*(R-len), cy + Math.sin(a)*(R-len));
+    ctx.lineTo(cx + Math.cos(a)*R,       cy + Math.sin(a)*R);
+    ctx.strokeStyle = major ? '#57f2a1' : mid ? '#2a4060' : '#1a2a42';
+    ctx.lineWidth = major ? 2 : 1;
+    ctx.stroke();
+    if (major) {
+      const li = i/9;
+      ctx.fillStyle = '#57f2a1';
+      ctx.font = 'bold 9px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cards[li], cx + Math.cos(a)*(R-18), cy + Math.sin(a)*(R-18));
+    }
+  }
+
+  // heading needle (alpha = compass bearing)
+  const headRad = (S.ori.a - 90) * Math.PI / 180;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(headRad)*(R-20), cy + Math.sin(headRad)*(R-20));
+  ctx.strokeStyle = '#57f2a1';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // back needle (red)
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx - Math.cos(headRad)*20, cy - Math.sin(headRad)*20);
+  ctx.strokeStyle = '#f25757';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // center dot
+  ctx.beginPath();
+  ctx.arc(cx, cy, 4, 0, Math.PI*2);
+  ctx.fillStyle = '#57f2a1';
+  ctx.fill();
+
+  // beta tilt arc
+  const betaFrac = S.ori.b / 180;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 4, -Math.PI/2, -Math.PI/2 + betaFrac * Math.PI * 2, betaFrac < 0);
+  ctx.strokeStyle = '#57b4f2';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // gamma fill wedge hint
+  const gammaNorm = S.ori.g / 90;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, 14, -Math.PI/2, -Math.PI/2 + gammaNorm * Math.PI, gammaNorm < 0);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(201,87,242,0.35)';
+  ctx.fill();
+}
+
+// ── 3D orientation sphere — device frame axes drawn in world
+function drawSphere() {
+  const c = document.getElementById('sphere-canvas');
+  const W = c.width, H = c.height;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#070b12';
+  ctx.fillRect(0,0,W,H);
+
+  const cx = W/2, cy = H/2, r = Math.min(W,H)/2 - 16;
+
+  // grid circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // horizon line
+  ctx.beginPath();
+  ctx.moveTo(cx-r, cy); ctx.lineTo(cx+r, cy);
+  ctx.moveTo(cx, cy-r); ctx.lineTo(cx, cy+r);
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+
+  // euler angles → rotation matrix
+  const a = S.ori.a * Math.PI / 180;
+  const b = S.ori.b * Math.PI / 180;
+  const g = S.ori.g * Math.PI / 180;
+
+  // ZXY convention (device orientation standard)
+  const ca=Math.cos(a),sa=Math.sin(a);
+  const cb=Math.cos(b),sb=Math.sin(b);
+  const cg=Math.cos(g),sg=Math.sin(g);
+
+  // R = Rz(a) * Rx(b) * Ry(g)
+  const R = [
+    [ ca*cg+sa*sb*sg, -sa*cb,  ca*sg-sa*sb*cg ],
+    [ sa*cg-ca*sb*sg,  ca*cb,  sa*sg+ca*sb*cg ],
+    [       -cb*sg,     sb,         cb*cg      ],
+  ];
+
+  const scale = r * 0.85;
+  function project3d(v) {
+    // simple orthographic + slight perspective
+    const x3 = R[0][0]*v[0]+R[0][1]*v[1]+R[0][2]*v[2];
+    const y3 = R[1][0]*v[0]+R[1][1]*v[1]+R[1][2]*v[2];
+    const z3 = R[2][0]*v[0]+R[2][1]*v[1]+R[2][2]*v[2];
+    const persp = 1 / (1.6 - z3 * 0.3);
+    return [cx + x3 * scale * persp, cy - y3 * scale * persp, z3];
+  }
+
+  function drawAxis(v, color, label) {
+    const [px, py, pz] = project3d(v);
+    const alpha = 0.5 + pz * 0.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(px, py);
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = Math.max(0.2, alpha);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    // arrowhead
+    const dx = px - cx, dy = py - cy;
+    const len = Math.sqrt(dx*dx+dy*dy);
+    if (len > 5) {
+      const ux=dx/len, uy=dy/len;
+      const ax=px-ux*10, ay=py-uy*10;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(ax+uy*5, ay-ux*5);
+      ctx.lineTo(ax-uy*5, ay+ux*5);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.globalAlpha = Math.max(0.2, alpha);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = color;
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, px + (px-cx)*0.12, py + (py-cy)*0.12);
+  }
+
+  drawAxis([1,0,0], '#57f2a1', 'X');
+  drawAxis([0,1,0], '#57b4f2', 'Y');
+  drawAxis([0,0,1], '#c957f2', 'Z');
+
+  // gravity vector (from accel-with-gravity, normalized, negated since it points down)
+  if (S.gravMag > 0.5) {
+    const gn = [-S.grav.x/S.gravMag, -S.grav.y/S.gravMag, -S.grav.z/S.gravMag];
+    drawAxis(gn, '#f2c057', '↓g');
+  }
+
+  // rotation rate vector
+  if (S.rotMag > 2) {
+    const rn = [S.rot.a/S.rotMag * 0.8, S.rot.b/S.rotMag * 0.8, S.rot.g/S.rotMag * 0.8];
+    drawAxis(rn, '#f25757', 'ω');
+  }
+
+  // label
+  ctx.fillStyle = '#4a5a72';
+  ctx.font = '9px monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('device frame', cx - r + 4, cy + r - 2);
+}
+
+// ── gravity tilt bubble
+function drawGravBubble() {
+  const c = document.getElementById('grav-canvas');
+  const W = c.width, H = c.height;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#070b12';
+  ctx.fillRect(0,0,W,H);
+
+  const cx = W/2, cy = H/2;
+  const ballR = 10;
+
+  // outer ellipse
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, W/2 - 8, H/2 - 8, 0, 0, Math.PI*2);
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // crosshair
+  ctx.beginPath();
+  ctx.moveTo(cx - 20, cy); ctx.lineTo(cx + 20, cy);
+  ctx.moveTo(cx, cy - 15); ctx.lineTo(cx, cy + 15);
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+
+  // bubble position from gravity
+  if (S.gravMag > 0.5) {
+    const nx = S.grav.x / S.gravMag;
+    const ny = S.grav.y / S.gravMag;
+    const bx = cx - nx * (W/2 - 20);
+    const by = cy + ny * (H/2 - 20);
+
+    // gradient bubble
+    const grad = ctx.createRadialGradient(bx-3, by-3, 1, bx, by, ballR);
+    grad.addColorStop(0, '#f2f2e8');
+    grad.addColorStop(0.4, '#57f2a1');
+    grad.addColorStop(1, 'rgba(87,242,161,0)');
+    ctx.beginPath();
+    ctx.arc(bx, by, ballR, 0, Math.PI*2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // tilt angle label
+    ctx.fillStyle = '#57f2a1';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(S.tilt.toFixed(1) + '°', cx, cy);
+  }
+
+  // cardinal labels
+  ctx.fillStyle = '#4a5a72';
+  ctx.font = '9px monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('UP', cx, 6);
+  ctx.fillText('DN', cx, H-6);
+  ctx.textAlign = 'left';
+  ctx.fillText('R', W-10, cy);
+  ctx.textAlign = 'right';
+  ctx.fillText('L', 10, cy);
+}
+
+// ── generic oscilloscope
+function drawScope(id, channels, colors, yMax, labels) {
+  const c = document.getElementById(id);
+  if (!c) return;
+  const W = c.offsetWidth || 300;
+  c.width = W;
+  const H = c.height;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#070b12';
+  ctx.fillRect(0,0,W,H);
+
+  // zero line
+  ctx.beginPath();
+  ctx.moveTo(0, H/2); ctx.lineTo(W, H/2);
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+
+  // channels
+  channels.forEach((arr, ci) => {
+    if (!arr.length) return;
+    ctx.beginPath();
+    ctx.strokeStyle = colors[ci];
+    ctx.lineWidth = 1.5;
+    ctx.globalAlpha = 0.85;
+    arr.forEach((v, i) => {
+      const x = (i / (S.SCOPE_LEN - 1)) * W;
+      const y = H/2 - (v / yMax) * (H/2 - 4);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    // label
+    if (labels && arr.length) {
+      ctx.fillStyle = colors[ci];
+      ctx.font = '9px monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(labels[ci], 3 + ci * 22, 10);
+    }
+  });
+}
+
+// ── FFT (Cooley-Tukey, power of 2 via DFT approximation for small N)
+function drawFFT() {
+  const c = document.getElementById('fft-canvas');
+  if (!c) return;
+  const W = c.offsetWidth || 300;
+  c.width = W;
+  const H = c.height;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#070b12';
+  ctx.fillRect(0,0,W,H);
+
+  const N = S.FFT_N;
+  const buf = S.fftBuf.slice(-N);
+  if (buf.length < 16) return;
+
+  // zero-pad to N
+  while (buf.length < N) buf.unshift(0);
+
+  // DFT (magnitude only, first half)
+  const half = N / 2;
+  const mags = new Float32Array(half);
+  for (let k = 0; k < half; k++) {
+    let re = 0, im = 0;
+    for (let n = 0; n < N; n++) {
+      const angle = -2 * Math.PI * k * n / N;
+      re += buf[n] * Math.cos(angle);
+      im += buf[n] * Math.sin(angle);
+    }
+    mags[k] = Math.sqrt(re*re + im*im) / N;
+  }
+
+  // find peak
+  let peakK = 1, peakV = 0;
+  for (let k = 1; k < half; k++) {
+    if (mags[k] > peakV) { peakV = mags[k]; peakK = k; }
+  }
+  const hz = S.lastHz || 60;
+  const peakHz = (peakK * hz / N).toFixed(2);
+  document.getElementById('fft-peak').textContent = peakHz + ' Hz';
+
+  // draw bars
+  const bw = W / half;
+  const maxMag = Math.max(0.001, Math.max(...mags));
+  for (let k = 1; k < half; k++) {
+    const h = (mags[k] / maxMag) * (H - 4);
+    const x = k * bw;
+    // colour by frequency
+    const hue = 120 + (k / half) * 200;
+    ctx.fillStyle = k === peakK
+      ? '#f2c057'
+      : `hsl(${hue},70%,55%)`;
+    ctx.fillRect(x, H - h, Math.max(1, bw - 1), h);
+  }
+}
+
+// ── polhode
+function drawPolhode() {
+  const c = document.getElementById('polhode-canvas');
+  if (!c) return;
+  const W = c.width, H = c.height;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#070b12';
+  ctx.fillRect(0,0,W,H);
+
+  const pts = S.polhode;
+  if (pts.length < 2) return;
+
+  // project (a vs b) in left half, (b vs g) in right half
+  const MAX = 300;
+  function px(v, range, offset, size) {
+    return offset + size/2 + (v / range) * (size/2 - 6);
+  }
+
+  // left: α vs β
+  const lx = 0, lw = W/2;
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 0.5;
+  ctx.strokeRect(lx+2, 2, lw-4, H-4);
+  ctx.fillStyle = '#4a5a72';
+  ctx.font = '8px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('α vs β', lx + lw/2, H-3);
+
+  for (let i = 1; i < pts.length; i++) {
+    const alpha = i / pts.length;
+    ctx.beginPath();
+    ctx.moveTo(px(pts[i-1].a, MAX, lx, lw), H/2 - pts[i-1].b / MAX * (H/2 - 8));
+    ctx.lineTo(px(pts[i].a,   MAX, lx, lw), H/2 - pts[i].b   / MAX * (H/2 - 8));
+    const hue = (i / pts.length) * 180 + 120;
+    ctx.strokeStyle = `hsla(${hue},80%,60%,${alpha * 0.8})`;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  // right: β vs γ
+  const rx = W/2, rw = W/2;
+  ctx.strokeStyle = '#1a2a42';
+  ctx.lineWidth = 0.5;
+  ctx.strokeRect(rx+2, 2, rw-4, H-4);
+  ctx.fillStyle = '#4a5a72';
+  ctx.fillText('β vs γ', rx + rw/2, H-3);
+
+  for (let i = 1; i < pts.length; i++) {
+    const alpha = i / pts.length;
+    ctx.beginPath();
+    ctx.moveTo(px(pts[i-1].b, MAX, rx, rw), H/2 - pts[i-1].g / MAX * (H/2 - 8));
+    ctx.lineTo(px(pts[i].b,   MAX, rx, rw), H/2 - pts[i].g   / MAX * (H/2 - 8));
+    const hue = (i / pts.length) * 180 + 280;
+    ctx.strokeStyle = `hsla(${hue},80%,60%,${alpha * 0.8})`;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  // current point dot
+  if (pts.length) {
+    const p = pts[pts.length-1];
+    ctx.beginPath();
+    ctx.arc(px(p.a, MAX, lx, lw), H/2 - p.b/MAX*(H/2-8), 3, 0, Math.PI*2);
+    ctx.fillStyle = '#57f2a1';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px(p.b, MAX, rx, rw), H/2 - p.g/MAX*(H/2-8), 3, 0, Math.PI*2);
+    ctx.fillStyle = '#c957f2';
+    ctx.fill();
+  }
+}
 </script>
-
-<!--
-=============================================================================
-GYRO_RIG v4 - CHANGELOG from v3
-=============================================================================
-
-VOXEL BODY BUILDER  (Voxels button)
-  Paint cells on a 5x5x5 grid (layer-by-layer, one 5x5 slice visible at a
-  time). Apply computes the REAL inertia tensor of whatever you painted —
-  full 3x3, including the off-diagonal cross terms for lopsided shapes —
-  then runs a small Jacobi eigensolver (jacobiEig3, ~40 sweeps over the 3
-  off-diagonal pairs, converges in a handful for a 3x3) to diagonalize it.
-
-  Per-voxel mass is 1/count so total mass stays 1 regardless of how many
-  cells are painted, matching the disc's M=1. Each cube's own inertia about
-  its own center — (1/6)*m*s^2, isotropic, no cross terms — is added via
-  parallel axis theorem before the solve, so even a single block or a
-  perfect NxN cube gives a sane (isotropic) result instead of a degenerate
-  point-mass approximation.
-
-  High I / Mid I / Low I -> Z picks which principal axis the spin slider
-  and Nudge/FORCE act on. This is the actual point of the feature: High or
-  Low I on z behaves like the disc (a symmetric top always has a stable
-  spin axis), but Mid I on z is the intermediate-axis / tennis-racket /
-  Dzhanibekov case — looks stable, then periodically flips, forever. With
-  Ellipsoid + polhode also on, this is visibly the separatrix loop through
-  the saddle points of the inertia ellipsoid, not just an assertion.
-
-  Once applied, painted shapes render as an InstancedMesh (voxelVis) in
-  place of the flywheel (discVis) — same rotor group, same q, same RK4,
-  nothing in the integrator or telemetry had to know a shape swap happened.
-  IX/IY/IZ went from const to let for exactly this reason. shapeR (bounding
-  radius) rescales the shaft/tip/trail so tiny or huge shapes still read
-  correctly. Applying or reverting zeroes L/spin/trails — swapping mass
-  distribution while flying is physically fine but confusing to watch, so
-  we start clean instead.
-
-BRIGHTNESS PASS
-  --void #060e1a -> #081527, fog density 0.028 -> 0.019, HemisphereLight
-  .55 -> .85, AmbientLight 1.2 -> 1.6, key/fill/accent lights all +20-25%,
-  grid opacity 0.38 -> 0.48, HUD label opacity .72 -> .85 with stronger
-  text-shadow glow across all readout classes, disc/rim/spoke/shaft/mark
-  emissive intensities bumped, ellipsoid wireframe .28 -> .34 opacity.
-  Reads noticeably more lit without flattening the navy/neon contrast the
-  palette depends on.
-
-=============================================================================
-GYRO_RIG v3 - CHANGELOG from v2b
-=============================================================================
-
-NEW VECTORS
-  w arrow (violet, C_OM) added alongside the existing L arrow (magenta).
-  Both are read straight from the body's current state each frame — nothing
-  scripted. When w and L visibly split apart, that split IS the nutation.
-  world w computed via omega(q,L); scaled independently of L's arrow so
-  either can dominate without swamping the other.
-
-INERTIA ELLIPSOID + POLHODE  (bEllip toggle, off by default)
-  ellip: body-fixed wireframe sphere scaled by (1/sqrt(Ix), 1/sqrt(Iy), 1/sqrt(Iz)).
-  This is the classic inertia ellipsoid {x : x.I.x = 1}. Because Iz > Ix = Iy
-  for this oblate disc, the ellipsoid is SHORT along z — the short axis is
-  the high-I axis, and high-I axis = the stable spin axis. The shape itself
-  is the argument; no text needed to explain why z holds and equatorial
-  spins don't.
-
-  poleMark + poTrail: the true polhode. x = w_body / sqrt(2E) lands exactly
-  on the ellipsoid surface by construction (x.I.x = (w.I.w)/2E = 1), so the
-  white dot never has to be clamped or faked onto the shape — it's already
-  there. Both are parented to the rotor group, so they render in body-local
-  space for free and the accumulating trail reads as a fixed curve carved
-  into the ellipsoid, exactly as the physics literature draws it.
-  Toggling clears the trail buffer for a clean re-trace.
-
-HUD
-  "rigidity  NN% rigid/wobble/tumble" -> "stability  STABLE/MARGINAL/
-  UNSTABLE/TUMBLING". Same underlying |L.axis|/|L| ratio, now read as a
-  state rather than a percentage — matches how the rest of the HUD reports
-  qualitative regime (idle, precessing) rather than raw numbers.
-  Thresholds: >0.92 stable, >0.70 marginal, >0.35 unstable, else tumbling.
-
-UI
-  "Tilt" -> "Disturb". The button never touches the rotor's physics — it
-  only spins the reference cage with the phone's own orientation, so the
-  old label read like a force being applied to the spinning body. "Disturb"
-  reads correctly as perturbing the observer's frame, not the object.
-
-=============================================================================
-GYRO_RIG v2b - CHANGELOG from v2
-=============================================================================
-
-BUGFIXES
-  1. mark.position.set(0.85, 0, com.toFixed(2)+' m')
-     -> mark.position.set(0.85, 0, 0)
-     The string leaked into the z-coordinate, parking the c.o.m. marker at NaN.
-
-  2. --line:#031C2  (5-digit hex, invalid)
-     -> --line:#1c3e5c
-
-PALETTE
-  CSS         --void  #000000 -> #060e1a  (midnight navy, not flat black)
-              --hull  #0b131d -> #0d2035
-              --line  #031C2  -> #1c3e5c  (now valid and visible)
-              --cream #EACCAF -> #F3EEC3  (canonical cream)
-              --ink   #646567 -> #8aacbf  (lighter blue-grey, more legible)
-              --read  #00dd66 -> #00ff88  (more vivid green)
-              --warn  #4E555B -> #ffb03a  (was grey; now proper amber for warnings)
-  HUD values  text-shadow glow added on all readout classes
-  Buttons     glow on .on states
-  Force pad   radial bg lifted; inset glow
-
-  Scene       background / fog: #060e1a (matched to CSS --void)
-              fog density: 0.048 -> 0.028 (clearer, more scene visible)
-              C_RIM  0xDF4231 -> 0xFF4060  (vivid red-pink rim ring)
-              C_CAGE              0xD0DCE8  (bright silver cage rings)
-              C_SPOKE             0xC8D8E8  (blue-silver spokes)
-              C_WARN 0xffb03a -> 0xFFCC00  (vivid amber — c.o.m. marker + g arrow)
-              disc emissive: C_AX @ 0.08 (subtle cyan pulse on face)
-
-  Lighting    + HemisphereLight (sky blue / void) at 0.55
-              AmbientLight brighter 1.0 -> 1.2
-              Key light: 0xbfe8d4 @ 0.95 -> 0xb0f0d8 @ 1.4
-              Red fill: 0.42 -> 0.65
-              + accent point (cyan, 0.45) at (3,-4,5)
-
-  Emissive    Cage rings: 0.22 -> 0.50
-              Rim torus:  0.55 -> 0.90
-              Spokes:     0.30 -> 0.50
-              Shaft/tip:  0.95 -> 1.20
-              c.o.m dot:  0.80 -> 1.00
-              Trail opacity: 0.42 -> 0.60
-
-  Grid        color: #1c3e5c / #4fd8ff, opacity 0.38 transparent
-
-=============================================================================
-PHYSICS DOCS (unchanged from v2)
-=============================================================================
-
-STATE
-  q  orientation quaternion, body -> world
-  L  angular momentum, WORLD frame
-  w  = R I^-1 R^T L        (recomputed at every derivative evaluation)
-
-L is stored in the world frame, so dL/dt = tau exactly and |L| is conserved to
-machine precision whenever tau = 0. Rigidity and precession are not scripted;
-both fall out of integrating these two quantities.
-
-INERTIA (solid disc, spin about body +z)
-  Iz = 1/2 M R^2               = 0.5000
-  Ix = Iy = 1/12 M (3R^2 + h^2) = 0.2602
-  Iz > Ix  =>  oblate  =>  spin about z is the stable axis.
-
-INTEGRATOR
-  RK4 on (q, L) with adaptive substeps targeting STEP_RAD = 0.15 rad per substep.
-  Verified: precession vs analytic mgd/(Iz w) ratio 1.000-1.004 across 3-30 rev/s.
-
-READING THE DEMO
-  Gravity on, spin low   -> it falls over. Correct physics.
-  Gravity on, spin high  -> precesses, tilt holds, nutation -> 0. Rigidity.
-  Tilt on                -> cage follows the phone, rotor ignores it entirely.
-  Nudge / FORCE          -> deflection scales as 1/w.
-=============================================================================
--->
 </body>
 </html>
-
